@@ -30,5 +30,6 @@ cmake -S . -B out/host && cmake --build out/host -j4
 out/host/core_tests
 out/host/shell/shell_tests out/romfs
 out/host/shell/shell_render out/romfs <sample data> <output folder> [width height en]
+# Browser version of the shell: docs/BROWSER.md
 node tests/web_ui_test.cjs http://127.0.0.1:8080 <PIN> <output folder>   # against out/host/web_server
 ```

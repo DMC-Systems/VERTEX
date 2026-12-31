@@ -38,7 +38,11 @@ bool App::start() {
         if (kind == "user") return sys_.user_icon(v, bytes);
         return false;
     });
+#ifdef VERTEX_SINGLE_THREAD
+    load();
+#else
     loader_ = std::thread([this] { load(); });
+#endif
     return true;
 }
 
@@ -67,7 +71,9 @@ void App::load() {
         p.save();
     }
     importer_.on_added = [this](const Game &g) { { std::lock_guard l(cover_m_); cover_todo_.push_back(g); } cover_cv_.notify_one(); };
+#ifndef VERTEX_SINGLE_THREAD
     covers_ = std::thread([this] { cover_worker(); });
+#endif
     progress_ = .85f;
     loaded_ = true;
 }
@@ -328,7 +334,7 @@ void App::check_update() {
     if (!st_.online) { message(L("Keine Internetverbindung", "No internet connection"), L("Verbinde die Konsole zuerst mit dem Internet.", "Connect the console to the internet first.")); return; }
     if (checker_.joinable()) checker_.join();
     checking_ = true;
-    checker_ = std::thread([this] {
+    auto work = [this] {
         std::string body, res;
         if (!sys_.http_get("https://api.github.com/repos/DMC-Systems/VERTEX/releases/latest", body, 1u << 20)) res = L("Es ist keine öffentliche Version abrufbar.", "No public release could be reached.");
         else {
@@ -342,7 +348,12 @@ void App::check_update() {
         std::lock_guard l(box_m_);
         update_result_ = res;
         checking_ = false;
-    });
+    };
+#ifdef VERTEX_SINGLE_THREAD
+    work();
+#else
+    checker_ = std::thread(work);
+#endif
 }
 
 void App::screenshot() {

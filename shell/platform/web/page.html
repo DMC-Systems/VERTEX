@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>VERTEX im Browser</title>
+<meta name="claude:search" content="Interactive browser version of the VERTEX console shell with boot animation, login, profiles, home, library, store, apps, quick menu and settings. Operated with keyboard, mouse or game controller. Dark violet neon look. Games and the console itself are simulated.">
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05030c;color:#ece8fb;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+body{display:grid;grid-template-rows:minmax(0,1fr) auto}
+#stage{position:relative;place-self:center;aspect-ratio:16/9;width:min(100vw,calc((100vh - 46px)*16/9));background:#000;overflow:hidden;container-type:inline-size}
+:fullscreen #stage{width:min(100vw,calc(100vh*16/9))}
+:fullscreen footer{display:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+.cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2.2cqw;text-align:center;background:#07040f center/cover;padding:4cqw}
+.cover::before{content:"";position:absolute;inset:0;background:inherit;filter:blur(3cqw) brightness(.35);transform:scale(1.15)}
+.cover>*{position:relative}
+.cover[hidden],dialog:not([open]){display:none}
+.cover img{width:22cqw;border-radius:1.4cqw;box-shadow:0 1.5cqw 5cqw #000a}
+.cover h1{margin:0;font-size:max(20px,3.2cqw);line-height:1.15}
+.cover p{margin:0;max-width:60ch;font-size:max(14px,1.35cqw);color:#cfc8ea}
+button,select{font:inherit;color:#fff;background:#2a1748;border:1px solid #7d4fd0;border-radius:10px;padding:8px 16px;min-height:40px;cursor:pointer}
+button:hover{background:#3b2068}
+button:focus-visible,select:focus-visible{outline:3px solid #c79bff;outline-offset:2px}
+footer{display:flex;align-items:center;gap:18px;height:46px;padding:0 14px;white-space:nowrap;overflow-x:auto;color:#b9b1d6;font-size:14px}
+footer button{background:none;border:0;padding:4px 8px;min-height:34px;color:#d9c2ff}
+footer .gap{flex:1}
+kbd{font:600 12px/1 system-ui,sans-serif;color:#fff;background:#241a3c;border:1px solid #4a3b72;border-radius:6px;padding:3px 7px}
+dialog{border:1px solid #5b3a99;border-radius:18px;background:#120a22;color:inherit;max-width:720px;width:calc(100vw - 32px);max-height:calc(100vh - 32px);padding:26px 30px;overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 10px;font-size:22px}dialog h3{margin:20px 0 6px;font-size:16px;color:#d9c2ff}
+dialog ul{margin:0;padding-left:20px}
+dialog table{border-collapse:collapse}dialog td{padding:3px 22px 3px 0}
+#note{position:absolute;left:50%;bottom:5%;translate:-50%;background:#1b1030f2;border:1px solid #7d4fd0;border-radius:12px;padding:10px 18px;max-width:86%;font-size:max(13px,1.2cqw);opacity:0;transition:opacity .25s;pointer-events:none}
+#note.on{opacity:1}
+#drop{position:absolute;inset:12px;border:3px dashed #b678ff;border-radius:20px;display:none;place-content:center;font-size:max(16px,2.2cqw);background:#12082acc;pointer-events:none}
+.dropping #drop{display:grid}
+html[lang=de] .en,html[lang=en] .de{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="screen" width="1920" height="1080" tabindex="0"></canvas>
+  <div id="dim"></div>
+  <div id="away" class="cover" hidden></div>
+  <div id="drop"><span class="de">Datei loslassen, VERTEX erkennt das System</span><span class="en">Drop the file, VERTEX recognises the system</span></div>
+  <div id="note" role="status"></div>
+</div>
+<footer>
+  <span><kbd>↑↓←→</kbd> <span class="de">Bewegen</span><span class="en">Move</span></span>
+  <span><kbd>Enter</kbd> A</span><span><kbd>Esc</kbd> B</span><span><kbd>X</kbd> <kbd>Y</kbd></span><span><kbd>L</kbd> <kbd>R</kbd></span><span><kbd>P</kbd> +</span><span><kbd>H</kbd> HOME</span>
+  <span class="gap"></span>
+  <button id="b-file"><span class="de">Datei importieren</span><span class="en">Import a file</span></button>
+  <button id="b-full"><span class="de">Vollbild</span><span class="en">Full screen</span></button>
+  <button id="b-help"><span class="de">Hilfe</span><span class="en">Help</span></button>
+  <input id="file" type="file" multiple hidden>
+</footer>
+<dialog id="help">
+  <div class="de">
+    <h2>VERTEX im Browser</h2>
+    <p>Hier läuft der echte Code der VERTEX-Oberfläche. Die Konsole dahinter ist nachgestellt.</p>
+    <h3>Bedienung</h3>
+    <table>
+      <tr><td><kbd>Pfeiltasten</kbd></td><td>Bewegen</td></tr>
+      <tr><td><kbd>Enter</kbd> <kbd>A</kbd> / <kbd>Esc</kbd> <kbd>B</kbd></td><td>Auswählen / Zurück</td></tr>
+      <tr><td><kbd>X</kbd> <kbd>Y</kbd> <kbd>L</kbd> <kbd>R</kbd></td><td>Wie am Controller</td></tr>
+      <tr><td><kbd>1</kbd> / <kbd>2</kbd></td><td>ZL / ZR</td></tr>
+      <tr><td><kbd>P</kbd> oder <kbd>+</kbd> / <kbd>-</kbd></td><td>Plus (Schnellmenü) / Minus</td></tr>
+      <tr><td><kbd>H</kbd></td><td>HOME-Taste</td></tr>
+    </table>
+    <p>Die Maus wirkt wie der Touchscreen, das Mausrad scrollt. Ein angeschlossener Controller funktioniert, sobald du eine Taste drückst.</p>
+    <h3>Echt</h3>
+    <ul><li>Boot-Animation, alle Bildschirme, Menüs, Suche, Favoriten, Einstellungen und Akzentfarben</li><li>Import von ROMs und Disc-Abbildern: Erkennung, Prüfung und Einsortieren. Die Dateien bleiben in diesem Browserfenster.</li></ul>
+    <h3>Simuliert</h3>
+    <ul><li>Spiele und Emulatoren starten nicht. Statt des Spiels erscheint ein Platzhalter, mit HOME kommst du zurück.</li><li>Bibliothek, Profile, Systemversionen, Akku, WLAN, Speicher und Temperatur sind Beispieldaten.</li><li>Der Installer im Store zeigt eine Beispieladresse. Ziehe Dateien stattdessen in dieses Fenster.</li><li>Cover aus dem Internet und die Update-Suche sind hier aus.</li><li>Der Ladebalken nach der Animation erscheint nur, wenn das Laden länger dauert als die Animation. Hier ist schon alles geladen.</li></ul>
+    <p>Beim Neuladen beginnt alles von vorn. Geschwindigkeit und Verhalten auf der Switch zeigt erst der Test auf der Konsole.</p>
+  </div>
+  <div class="en">
+    <h2>VERTEX in the browser</h2>
+    <p>This runs the real code of the VERTEX interface. The console behind it is simulated.</p>
+    <h3>Controls</h3>
+    <table>
+      <tr><td><kbd>Arrow keys</kbd></td><td>Move</td></tr>
+      <tr><td><kbd>Enter</kbd> <kbd>A</kbd> / <kbd>Esc</kbd> <kbd>B</kbd></td><td>Select / Back</td></tr>
+      <tr><td><kbd>X</kbd> <kbd>Y</kbd> <kbd>L</kbd> <kbd>R</kbd></td><td>As on the controller</td></tr>
+      <tr><td><kbd>1</kbd> / <kbd>2</kbd></td><td>ZL / ZR</td></tr>
+      <tr><td><kbd>P</kbd> or <kbd>+</kbd> / <kbd>-</kbd></td><td>Plus (quick menu) / Minus</td></tr>
+      <tr><td><kbd>H</kbd></td><td>HOME button</td></tr>
+    </table>
+    <p>The mouse acts as the touch screen, the wheel scrolls. A connected controller works once you press a button.</p>
+    <h3>Real</h3>
+    <ul><li>Boot animation, every screen, menus, search, favourites, settings and accent colours</li><li>Importing ROMs and disc images: recognition, checks and filing. The files stay in this browser window.</li></ul>
+    <h3>Simulated</h3>
+    <ul><li>Games and emulators do not start. A placeholder appears instead, HOME brings you back.</li><li>Library, profiles, system versions, battery, Wi-Fi, storage and temperature are sample data.</li><li>The installer in the store shows a sample address. Drop files onto this window instead.</li><li>Online covers and the update check are off here.</li><li>The loading bar after the animation only appears when loading takes longer than the animation. Here everything is loaded already.</li></ul>
+    <p>Reloading starts from scratch. Speed and behaviour on the Switch can only be shown by a test on the console.</p>
+  </div>
+  <p><button id="b-close"><span class="de">Schließen</span><span class="en">Close</span></button></p>
+</dialog>
+<dialog id="ask">
+  <h2><span class="de">Für welches System ist diese Datei?</span><span class="en">Which system is this file for?</span></h2>
+  <p id="ask-name"></p>
+  <p><select id="ask-sys"></select></p>
+  <p><button id="ask-ok"><span class="de">Importieren</span><span class="en">Import</span></button> <button id="ask-no"><span class="de">Abbrechen</span><span class="en">Cancel</span></button></p>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), canvas = $('screen');
+const de = /^de/i.test(navigator.language || 'de'), T = (d, e) => de ? d : e;
+document.documentElement.lang = de ? 'de' : 'en';
+
+const A = 1, B = 2, X = 4, Y = 8, L = 16, R = 32, PLUS = 64, MINUS = 128, UP = 256, DOWN = 512, LEFT = 1024, RIGHT = 2048, ZL = 4096, ZR = 8192, HOME = 1 << 20, DIRS = UP | DOWN | LEFT | RIGHT;
+const KEYS = {enter: A, a: A, escape: B, backspace: B, b: B, x: X, y: Y, l: L, r: R, p: PLUS, '+': PLUS, '-': MINUS, m: MINUS, 1: ZL, 2: ZR, arrowup: UP, arrowdown: DOWN, arrowleft: LEFT, arrowright: RIGHT, h: HOME, home: HOME};
+const PAD = [B, A, Y, X, L, R, ZL, ZR, MINUS, PLUS, 0, 0, UP, DOWN, LEFT, RIGHT, HOME];   // by position, as on a Pro Controller
+
+let mode = 'load';               // load, on, away, asleep, off
+let keys = 0, tapped = 0, prev = 0, repeat = 0, last = 0, wheel = 0, uploads = 0;
+const touch = {on: false, x: 0, y: 0, pending: false};
+let away = {};
+
+// ---- input ----
+const open = () => $('help').open || $('ask').open;
+addEventListener('keydown', e => {
+  if (open() || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'BUTTON') return;
+  const k = KEYS[e.key.toLowerCase()];
+  if (!k) return;
+  e.preventDefault(); wake();
+  if (!e.repeat) { keys |= k; tapped |= k; }
+});
+addEventListener('keyup', e => { keys &= ~(KEYS[e.key.toLowerCase()] || 0); });
+addEventListener('blur', () => { keys = 0; touch.on = false; });
+const at = e => { const r = canvas.getBoundingClientRect(); touch.x = (e.clientX - r.left) / r.width * 1920; touch.y = (e.clientY - r.top) / r.height * 1080; };
+canvas.addEventListener('pointerdown', e => { wake(); if (e.button) return; canvas.focus(); canvas.setPointerCapture(e.pointerId); at(e); touch.on = touch.pending = true; });
+canvas.addEventListener('pointermove', e => { if (touch.on) at(e); });
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { touch.on = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+$('stage').addEventListener('wheel', e => { e.preventDefault(); wheel += e.deltaY * (e.deltaMode ? 40 : 1.6); }, {passive: false});
+$('stage').addEventListener('pointerdown', () => { if (mode === 'asleep') wake(); });
+
+function pads() {
+  let held = 0, scroll = 0, list = [];
+  try { list = navigator.getGamepads(); } catch { }
+  for (const p of list) if (p && p.connected && p.mapping === 'standard') {
+    p.buttons.forEach((b, i) => { if (b.pressed) held |= PAD[i] || 0; });
+    const [x, y, , ry] = p.axes;
+    if (x < -.5) held |= LEFT; if (x > .5) held |= RIGHT; if (y < -.5) held |= UP; if (y > .5) held |= DOWN;
+    if (Math.abs(ry) > .2) scroll = ry;
+  }
+  return [held, scroll];
+}
+
+// ---- sound: the same synthesised tones as on the console ----
+let audio;
+const TONES = [[1320, 1400, .045, .05], [660, 1180, .11, .1], [820, 520, .1, .08], [990, 1480, .22, .1]], buffers = [];
+function wake() {
+  if (!audio) try { audio = new AudioContext(); } catch { }
+  audio?.resume().catch(() => {});
+  if (mode === 'asleep') { mode = 'on'; $('away').hidden = true; tapped = 0; prev = ~0; }
+}
+function sound(id, volume) {
+  if (!audio || audio.state !== 'running' || !TONES[id]) return;
+  if (!buffers[id]) {
+    const [f0, f1, secs, gain] = TONES[id], n = secs * audio.sampleRate | 0, buf = buffers[id] = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+    for (let k = 0, ph = 0; k < n; k++) { const t = k / n; ph += 2 * Math.PI * (f0 + (f1 - f0) * t) / audio.sampleRate; d[k] = (Math.sin(ph) + .25 * Math.sin(2 * ph)) * Math.min(1, k / 120) * (1 - t) ** 2.5 * gain; }
+  }
+  const s = audio.createBufferSource(), g = audio.createGain();
+  s.buffer = buffers[id]; g.gain.value = volume * 1.6; s.connect(g).connect(audio.destination); s.start();
+}
+
+// ---- what appears instead of the shell ----
+let noteTimer;
+function note(text) { const n = $('note'); n.textContent = text; n.classList.add('on'); clearTimeout(noteTimer); noteTimer = setTimeout(() => n.classList.remove('on'), 5000); }
+function show(title, text, button, act, art) {
+  const v = $('away'); v.replaceChildren(); v.style.backgroundImage = '';
+  if (art) { const url = URL.createObjectURL(new Blob([art], {type: 'image/jpeg'})), i = new Image(); i.src = url; i.alt = ''; v.style.backgroundImage = `url(${url})`; v.append(i); }
+  const el = (t, s) => { const e = document.createElement(t); e.textContent = s; v.append(e); return e; };
+  if (title) el('h1', title);
+  if (text) el('p', text);
+  if (button) el('button', button).onclick = e => { e.currentTarget.blur(); act(); };
+  v.hidden = false;
+}
+const SYSTEM = {
+  net: ['Interneteinstellungen', 'Internet settings'], adduser: ['Benutzer hinzufügen', 'Add user'], users: ['Benutzerseite', 'User page'],
+  album: ['Album', 'Album'], buttons: ['Tastenbelegung', 'Button mapping'], mii: ['Mii Editor', 'Mii Editor']};
+function start(cold) { $('away').hidden = true; mode = 'on'; vx.start(cold ? 1 : 0); tapped = 0; prev = ~0; last = 0; canvas.focus(); }
+function leave() {
+  mode = 'away'; away = JSON.parse(vx.away());
+  const back = T('HOME: zurück zu VERTEX', 'HOME: back to VERTEX'), go = () => start(false);
+  if (away.kind === 'game') show(away.title, T('Auf der Switch läuft jetzt dieses Spiel. Im Browser gibt es keine Spiele, mit HOME (Taste H) geht es zurück. VERTEX zeigt es dann als pausiert.', 'On the Switch this game would be running now. There are no games in the browser, HOME (key H) takes you back. VERTEX then shows it as paused.'), back, go, away.art && FS.readFile(away.art));
+  else if (away.kind === 'emulator') show(away.title, T('Auf der Switch läuft das Spiel jetzt im Emulator. Der Browser enthält keine Emulatoren, mit HOME (Taste H) geht es zurück.', 'On the Switch the emulator would be running this game now. The browser version contains no emulators, HOME (key H) takes you back.') + ' (' + away.detail + ')', back, go);
+  else show(T(...(SYSTEM[away.title] || ['System', 'System'])), T('Auf der Switch öffnet sich hier das Fenster von Horizon OS.', 'On the Switch, Horizon OS opens its own window here.'), back, go);
+}
+function power(p) {
+  tapped = 0;
+  if (p === 1) { mode = 'asleep'; show('', ''); return; }
+  vx.stop(); mode = 'off';
+  if (p === 2) { show('', ''); setTimeout(() => start(true), 900); }
+  else if (p === 3) show('', '', T('Einschalten', 'Switch on'), () => start(true));
+  else show(T('Original-HOME-Menü', 'Original HOME menu'), T('Die Switch startet jetzt ohne VERTEX neu.', 'The Switch now restarts without VERTEX.'), T('VERTEX wieder einschalten', 'Enable VERTEX again'), () => start(true));
+}
+
+// ---- import ----
+async function take(files) {
+  files = [...files];
+  if (!files.length || mode !== 'on') return;
+  if (vx.screen() <= 2) { note(T('Melde dich zuerst an und wähle ein Profil.', 'Sign in and choose a profile first.')); return; }
+  if (files.reduce((n, f) => n + f.size, 0) > 700 * 2 ** 20) { note(T('Im Browser gehen höchstens 700 MB auf einmal.', 'The browser version takes 700 MB at most at a time.')); return; }
+  const disc = files.some(f => /\.(cue|gdi|m3u)$/i.test(f.name)), dir = '/sd/vertex/incoming/';
+  const put = async (f, path) => FS.writeFile(path, new Uint8Array(await f.arrayBuffer()));
+  const send = (path, name, d) => { if (!vx.import(path, name, d ? 1 : 0, '')) note(T('Schalte zuerst den Flugmodus aus.', 'Turn off flight mode first.')); };
+  try {
+    if (disc) {
+      const d = dir + 'set' + ++uploads; FS.mkdir(d);
+      for (const f of files) await put(f, d + '/' + f.name.replace(/\//g, '_'));
+      send(d, files.find(f => /\.(cue|gdi|m3u)$/i.test(f.name)).name.replace(/\.[^.]+$/, ''), true);
+    } else for (const f of files) { const p = dir + 'file' + ++uploads; await put(f, p); send(p, f.name, false); }
+  } catch (e) { note(T('Die Datei ließ sich nicht lesen.', 'The file could not be read.')); console.error(e); }
+}
+let question;
+function ask(q) {
+  question = q; $('ask-name').textContent = q.name;
+  $('ask-sys').replaceChildren(...q.systems.map(s => new Option(s.name, s.key)));
+  $('ask').returnValue = ''; $('ask').showModal();
+}
+$('ask-ok').onclick = () => { $('ask').close(); vx.import(question.path, question.name, question.disc ? 1 : 0, $('ask-sys').value); };
+$('ask-no').onclick = () => $('ask').close();
+let drags = 0;
+addEventListener('dragenter', e => { e.preventDefault(); drags++; document.body.classList.add('dropping'); });
+addEventListener('dragleave', () => { if (--drags <= 0) { drags = 0; document.body.classList.remove('dropping'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); drags = 0; document.body.classList.remove('dropping'); take(e.dataTransfer.files); });
+$('file').onchange = e => { take(e.target.files); e.target.value = ''; };
+$('b-file').onclick = e => { e.currentTarget.blur(); $('file').click(); };
+$('b-full').onclick = e => { e.currentTarget.blur(); document.documentElement.requestFullscreen?.().then(() => navigator.keyboard?.lock?.(['Escape'])).catch(() => note(T('Vollbild ist hier nicht erlaubt.', 'Full screen is not allowed here.'))); canvas.focus(); };
+$('b-help').onclick = e => { e.currentTarget.blur(); keys = 0; $('help').showModal(); };
+$('b-close').onclick = () => $('help').close();
+
+// ---- loop ----
+function frame(ms) {
+  requestAnimationFrame(frame);
+  const now = ms / 1000, dt = last ? Math.min(.1, now - last) : 0; last = now;
+  const [pad, stick] = pads(), held = open() ? 0 : keys | pad;
+  let down = (held & ~prev) | (open() ? 0 : tapped);
+  tapped = 0;
+  if (held & DIRS && !(down & DIRS)) { repeat -= dt; if (repeat <= 0) { down |= held & DIRS; repeat = .085; } } else if (down & DIRS) repeat = .38;
+  prev = held;
+  if (mode === 'asleep') { if (down) wake(); return; }
+  if (mode === 'away') { if (down & HOME) start(false); return; }
+  if (mode === 'off') { if (down & A) $('away').querySelector('button')?.click(); return; }
+  if (down & HOME) vx.home();
+  let scroll = stick;
+  if (wheel && dt) { const v = wheel / (1600 * dt); scroll += Math.max(-4, Math.min(4, v)); wheel = Math.abs(v) <= 4 ? 0 : wheel - Math.sign(v) * 4 * 1600 * dt; }
+  const pressed = touch.on || touch.pending; touch.pending = false;      // a quick click lasts at least one frame
+  if (!vx.frame(now, down & 16383, held & 16383, pressed ? 1 : 0, touch.x, touch.y, scroll, canvas.width, canvas.height)) { leave(); return; }
+  $('dim').style.opacity = (1 - vx.brightness()) * .8;
+  const p = vx.power(); if (p) power(p);
+  if (vx.pairing()) note(T('Auf der Switch öffnet sich hier das Fenster zum Verbinden der Controller.', 'On the Switch the window for pairing controllers opens here.'));
+  const q = vx.question(); if (q) ask(JSON.parse(q));
+}
+
+const vx = {};
+function fail(why) { mode = 'off'; show(T('VERTEX startet hier nicht', 'VERTEX does not start here'), why); }
+var Module = {
+  vxSound: sound,
+  onAbort: why => fail(String(why)),
+  onRuntimeInitialized() {
+    const n = 'number', s = 'string';
+    for (const [name, ret, args] of [['init', s, [n]], ['start', null, [n]], ['stop', null, []], ['home', null, []], ['frame', n, [n, n, n, n, n, n, n, n, n]], ['away', s, []], ['power', n, []], ['pairing', n, []], ['brightness', n, []], ['screen', n, []], ['import', n, [s, s, n, s]], ['question', s, []]]) vx[name] = Module.cwrap('vx_' + name, ret, args);
+    const err = vx.init(de ? 1 : 0);
+    if (err) { fail(err === 'WebGL 2' ? T('Dieser Browser bietet kein WebGL 2. Versuche es mit Chrome oder Safari in der aktuellen Version.', 'This browser offers no WebGL 2. Try a current Chrome or Safari.') : err); return; }
+    start(true);
+    requestAnimationFrame(frame);
+  }
+};
+</script>
+<script>/*VERTEX*/</script>
+</body>
+</html>
