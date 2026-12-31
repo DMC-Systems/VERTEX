@@ -1,6 +1,7 @@
 [submodule "third_party/ulaunch"]
 	path = third_party/ulaunch
 	url = https://github.com/XorTroll/uLaunch
+	ignore = dirty
 [submodule "third_party/libnx"]
 	path = third_party/libnx
 	url = https://github.com/switchbrew/libnx
