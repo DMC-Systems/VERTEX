@@ -27,6 +27,10 @@ Ohne Partitionieren geht es auch: Sind mehr als 30 GB frei, überspringe Schritt
 
 Spiele auf der SD-Karte und Mods übernimmt hekate nicht in die emuMMC. Kopiere `/atmosphere/contents` aus deiner Sicherung zurück, damit Mods erhalten bleiben.
 
+### emuMMC von Nintendo fernhalten
+
+Die emuMMC ist eine Kopie der Konsole, samt Nintendo-Account. Atmosphère sperrt von sich aus nur die Telemetrie-Server. Kopiere `extras/atmosphere/hosts/emummc.txt` aus dem Repository nach `/atmosphere/hosts/emummc.txt`, um Nintendos Server nur in der emuMMC zu sperren. eShop, Updates und Online-Spiele gehen dort dann nicht mehr. Die Liste deckt die bekannten Server ab und ist keine Garantie. Am sichersten ist der Flugmodus.
+
 ## 2. VERTEX installieren
 
 1. Falls es auf der Karte schon den Ordner `/atmosphere/contents/0100000000001000` gibt (uLaunch oder ein Theme), kopiere ihn auf den Computer und verschiebe ihn danach von dort weg. Es kann nur ein HOME-Menü-Ersatz aktiv sein.

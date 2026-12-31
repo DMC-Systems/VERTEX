@@ -27,6 +27,10 @@ Alternative without partitioning: with more than 30 GB free, skip step 3 and cho
 
 Games stored on the SD card and mods are not copied into an emuMMC by hekate. Restore `/atmosphere/contents` from your copy to keep mods.
 
+### Keep the emuMMC offline
+
+The emuMMC is a copy of the console, including the Nintendo account. Atmosphère only blocks the telemetry servers by default. Copy `extras/atmosphere/hosts/emummc.txt` from the repository to `/atmosphere/hosts/emummc.txt` to block Nintendo's servers in the emuMMC only. eShop, updates and online play stop working there. This list covers the known servers and is no guarantee; flight mode is the safest choice.
+
 ## 2. Install VERTEX
 
 1. If `/atmosphere/contents/0100000000001000` already exists on the card (uLaunch or a theme), copy that folder to the computer and then move it out of the way. Only one HOME menu replacement can be active.

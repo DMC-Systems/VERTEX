@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.2, built for firmware up to 23.6.x (Atmosphère 1.12.3). **Nothing has been tested on a real Switch yet.**
+State of 0.1.0-alpha.2, built for firmware up to 23.6.x (Atmosphère 1.12.3). On 2026-12-31 it started into VERTEX on a real Switch V1 (firmware 23.6.0, emuMMC). Everything else is still untested on hardware.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -8,7 +8,8 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 
 | Function | I | C | A | H | Note |
 | --- | :-: | :-: | :-: | :-: | --- |
-| HOME menu replacement and boot guard | x | x | - | - | experimental |
+| HOME menu replacement | x | x | - | x | starts into VERTEX; long-term stability unknown |
+| Boot guard and fallback | x | x | - | - | experimental |
 | VERTEX Recovery app | x | x | - | - | |
 | Boot animation, login, profiles, home, library, details, store, control center, settings | x | x | x | - | rendered and operated with simulated input |
 | Native games: list, start, suspend, resume, close | x | x | mock | - | only the UI flow is tested, with a simulated system |

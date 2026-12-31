@@ -1,0 +1,6 @@
+# VERTEX: keep the emuMMC away from Nintendo servers. Not read on sysMMC.
+# Only the plain connection test (ctest.cdn.nintendo.net) stays reachable,
+# because Horizon does not connect to a network without it.
+# Remove this file to allow eShop, updates and online play in the emuMMC again.
+127.0.0.1 *srv.nintendo.net *d4c.nintendo.net *shop.nintendo.net *hac.*nintendo.net *npln.*nintendo.net *baas.*nintendo.net *shop*.cdn.nintendo.net
+127.0.0.1 *nintendo.com *nintendo-europe.com *nintendo.co.jp *nintendo.jp *nintendo.eu *nintendowifi.net *nintendoswitch.com *nintendoswitch.cn
