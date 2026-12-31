@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#pragma once
+#include "../../src/system.hpp"
+#include <switch.h>
+#include <ul/smi/smi_Protocol.hpp>
+#include <mutex>
+
+namespace vertex {
+
+class SwitchSystem : public System {
+public:
+    SwitchSystem(ul::smi::MenuStartMode mode, const ul::smi::SystemStatus &st) : mode_(mode), st_(st) {}
+    void init();
+    void cancel_network();                 // unblocks workers before the exit
+    void on_message(const ul::smi::MenuMessageContext &m);
+
+    bool cold_start() override { return mode_ == ul::smi::MenuStartMode::StartupMenu || mode_ == ul::smi::MenuStartMode::StartupMenuPostBoot; }
+    std::string last_user() override;
+    bool german() override;
+    std::vector<uint8_t> fallback_font() override;
+    std::vector<User> users() override;
+    bool user_icon(const std::string &id, std::string &bytes) override;
+    std::vector<Game> native_games(const std::function<void(int, int)> &progress) override;
+    bool native_icon(uint64_t title_id, std::string &bytes) override;
+    bool native_stats(uint64_t title_id, const std::string &user, PlayStats &out) override;
+    uint64_t suspended() override { return suspended_; }
+    Status status() override;
+    SystemInfo info() override;
+    Storage storage() override;
+    std::vector<Controller> controllers() override;
+    std::vector<Event> poll() override;
+    bool launch_native(uint64_t title_id, const std::string &user, std::string &err) override;
+    bool launch_nro(const std::string &path, const std::string &argv, std::string &err) override;
+    bool resume() override;
+    bool close_suspended() override;
+    bool open(External e) override;
+    void pair_controllers() override;
+    void power(Power p) override;
+    void set_brightness(float v) override;
+    void set_auto_brightness(bool on) override;
+    void set_volume(float v) override;
+    void set_wireless(bool on) override;
+    void keep_awake(bool on) override;
+    void report_healthy() override;
+    bool create_big_file(const std::string &path, uint64_t size) override;
+    bool http_get(const std::string &url, std::string &out, size_t limit) override;
+    void sound(int id) override;
+
+private:
+    ul::smi::MenuStartMode mode_;
+    ul::smi::SystemStatus st_;
+    uint64_t suspended_ = 0;
+    std::mutex m_, control_m_;
+    std::vector<Event> events_;
+    bool audio_ = false, lbl_ = false, audctl_ = false, ts_ = false, pdm_ = false;
+};
+
+}

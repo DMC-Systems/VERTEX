@@ -89,6 +89,10 @@ namespace ul::system::vertex {
     void RunBootGuard() {
         mkdir("sdmc:/vertex", 0777);
         mkdir(StateDirectory, 0777);
+        // uSystem and uLoader expect these to exist; uLaunch ships them in its package.
+        for(const auto dir : {"sdmc:/vertex/system", "sdmc:/vertex/system/cache"}) {
+            mkdir(dir, 0777);
+        }
 
         if(ReadFailCount() >= MaxFailedStarts) {
             FallBackToStock("VERTEX did not reach a working state in 3 consecutive starts");

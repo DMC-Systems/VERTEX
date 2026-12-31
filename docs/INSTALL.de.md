@@ -1,0 +1,46 @@
+# Installation, Entfernen und Wiederherstellung
+
+Dies ist eine Alpha-Version, die **noch nie auf einer Konsole gelaufen ist**. Nutze sie nur in einer emuMMC und behalte ein NAND-Backup.
+
+## 1. Karte vorbereiten
+
+1. Kopiere alles von der SD-Karte auf deinen Computer. Beim Partitionieren wird die Karte gelöscht.
+2. Starte hekate. Falls du noch kein vollständiges Backup hast: *Tools > Backup eMMC*, dort *eMMC BOOT0 & BOOT1* und *eMMC RAW GPP*. Kopiere es auf den Computer.
+3. *Tools > Partition SD Card*. Stelle den Regler *emuMMC (RAW)* mindestens auf die Größe des internen Speichers (29 GB bei der V1). Android und Linux bleiben auf 0. hekate behält die Dateien auf der Karte nur, wenn sie zusammen höchstens etwa 1 GB groß sind.
+4. Zurück im Hauptmenü: *emuMMC > Create emuMMC > SD Partition*, dann die Partition wählen. Danach muss im Fenster *emuMMC* der Typ *SD Raw Partition* stehen und nicht mehr "emuMMC is disabled".
+5. Starte Atmosphère über den emuMMC-Eintrag, **noch ohne VERTEX**. Unter *Systemeinstellungen > Konsole* muss die Version auf `E` enden. Starte einmal eines deiner Spiele.
+
+Spiele auf der SD-Karte und Mods übernimmt hekate nicht in die emuMMC. Kopiere `/atmosphere/contents` aus deiner Sicherung zurück, damit Mods erhalten bleiben.
+
+## 2. VERTEX installieren
+
+1. Falls es auf der Karte schon den Ordner `/atmosphere/contents/0100000000001000` gibt (uLaunch oder ein Theme), kopiere ihn auf den Computer und verschiebe ihn danach von dort weg. Es kann nur ein HOME-Menü-Ersatz aktiv sein.
+2. Entpacke das Paket direkt auf die oberste Ebene der Karte. Es fügt `/vertex`, `/switch/VERTEX-Recovery.nro` und `/atmosphere/contents/0100000000001000/exefs.nsp` hinzu. hekate, Atmosphère und deine Spiele bleiben unverändert. **Am Mac:** Ordner zusammenführen, nicht ersetzen. Wenn der Finder fragt, ob `atmosphere` oder `switch` ersetzt werden soll, brich ab und kopiere nur die Unterordner.
+3. Starte den emuMMC-Eintrag. Nach dem Atmosphère-Logo erscheint die VERTEX-Startanimation.
+
+## 3. VERTEX abschalten
+
+Jeder dieser Wege bringt das originale HOME-Menü zurück:
+
+- **L + Minus gedrückt halten**, ab dem Atmosphère-Logo, bis die Konsole neu startet.
+- In VERTEX: *Ausschalten > Original-HOME-Menü*.
+- Automatisch nach drei fehlgeschlagenen Starts hintereinander.
+- Am Computer oder mit hekate über *Tools > USB Tools > SD Card*: `/atmosphere/contents/0100000000001000/exefs.nsp` in `exefs.nsp.vertex-off` umbenennen.
+
+Wieder einschalten kannst du es mit *VERTEX Recovery* im Homebrew-Menü oder indem du die Datei zurück umbenennst.
+
+### Wenn VERTEX gar nicht startet
+
+Schwarzer Bildschirm oder Atmosphère-Fehler vor der Animation: Halte die Power-Taste 12 Sekunden, starte hekate, verbinde USB und benenne die Datei wie oben um. Die sysMMC ist zu keinem Zeitpunkt betroffen.
+
+## 4. VERTEX entfernen
+
+Entferne `/atmosphere/contents/0100000000001000/exefs.nsp` (und `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro` und `/vertex`. **In `/vertex` liegen deine ROMs und Emulator-Spielstände.** Sichere vorher `/vertex/games` und `/vertex/saves`. Hast du vorher einen anderen Ordner weggeschoben, lege ihn zurück.
+
+## 5. VERTEX aktualisieren
+
+Entpacke das neue Paket über das alte. Spiele, Spielstände und Einstellungen sind nicht im Paket und bleiben erhalten. VERTEX aktualisiert niemals Horizon OS, Atmosphère oder hekate.
+
+## 6. Problem melden
+
+Schicke den Ordner `/vertex/state` (Bildzeiten, Grund der letzten Abschaltung, Fehler), die Dateien `/vertex/system/*.log` und nach einem Atmosphère-Fehler die neueste Datei aus `/atmosphere/crash_reports` oder `/atmosphere/fatal_reports`. Die Berichte können Daten deiner Konsole enthalten, stelle sie also nicht öffentlich ins Netz.

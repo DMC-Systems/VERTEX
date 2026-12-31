@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VERTEX Store</title>
+<style>
+:root{--v:#9b3dff;--l:#c79bff;--t:#f6f3ff;--d:#b3a9ce;--f:#857b9f;--p:#120c22;--p2:#0a0716;--b:rgba(180,130,255,.24);--good:#52e678;--bad:#ff5c73;--warn:#ffb84d}
+*{box-sizing:border-box}
+body{margin:0;background:#05030d;color:var(--t);font:16px/1.5 Inter,system-ui,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60% 55% at 100% 0,rgba(90,30,200,.35),transparent 70%),radial-gradient(50% 45% at 0 100%,rgba(130,40,240,.28),transparent 70%),linear-gradient(160deg,#05030d,#0b0620)}
+.wrap{max-width:1160px;margin:0 auto;padding:28px 20px 80px}
+header{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:26px}
+header img{height:58px}header .sp{flex:1}
+.free{color:var(--d);font-size:15px}
+button,.btn{font:600 15px/1 inherit;font-family:inherit;color:var(--t);background:linear-gradient(#1b142e,#0f0b1e);border:1px solid var(--b);border-radius:12px;padding:12px 18px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--l)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.drop:focus-within{outline:2px solid var(--l);outline-offset:2px}
+.pri{background:linear-gradient(#7a2ed0,#421873);border-color:var(--l);box-shadow:0 0 18px rgba(155,61,255,.35)}
+.bad{color:var(--bad)}
+.panel{background:linear-gradient(rgba(27,19,48,.82),rgba(11,7,24,.86));border:1px solid var(--b);border-radius:22px;padding:26px;margin-bottom:22px}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:20px;margin:0 0 14px}
+p{margin:0 0 12px;color:var(--d)}
+.drop{border:2px dashed rgba(180,130,255,.5);border-radius:18px;padding:44px 20px;text-align:center;transition:.15s;margin-top:16px}
+.drop.on{border-color:var(--l);background:rgba(155,61,255,.16);box-shadow:inset 0 0 50px rgba(155,61,255,.3)}
+.drop b{display:block;font-size:20px;margin-bottom:14px}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.up{padding:14px 0;border-top:1px solid rgba(255,255,255,.07)}.up:first-child{border:0}
+.up .h{display:flex;gap:12px;align-items:center}.up .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.up .s{color:var(--d);font-size:14px}.bar{height:7px;border-radius:4px;background:#2c2540;margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v),var(--l));border-radius:4px}
+.sm{padding:8px 12px;font-size:13px}
+.ok,.up .s.ok{color:var(--good)}.warn,.up .s.warn{color:var(--warn)}.up .s.bad{color:var(--bad)}
+select,input,textarea{font:inherit;color:var(--t);background:#080512;border:1px solid var(--b);border-radius:10px;padding:10px 12px;width:100%}
+.tools{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap}.tools input{flex:1;min-width:200px}.tools select{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:18px}
+.card{background:none;border:0;padding:0;text-align:left;font-weight:600}
+.card .c{aspect-ratio:1;border-radius:16px;border:1px solid var(--b);background:linear-gradient(#3b1a6d,#130a28);display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;overflow:hidden;color:var(--l);font-size:15px;line-height:1.3;margin-bottom:8px}
+.card .c.i{padding:0}.card img{width:100%;height:100%;object-fit:cover}
+.card:hover .c{border-color:var(--l);box-shadow:0 0 20px rgba(155,61,255,.4)}
+.card span{display:block;font-size:14px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card small{color:var(--f);font-weight:500}
+dialog{color:var(--t);background:linear-gradient(#171029,#0b0718);border:1px solid var(--l);border-radius:22px;padding:28px;width:min(560px,94vw);box-shadow:0 0 60px rgba(155,61,255,.35)}
+dialog::backdrop{background:rgba(3,1,8,.75);backdrop-filter:blur(6px)}
+label{display:block;font-size:14px;color:var(--d);margin:12px 0 5px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.login{max-width:420px;margin:12vh auto 0;text-align:center}.login img{width:300px;max-width:80%;margin-bottom:26px}
+.pin{font-size:34px;letter-spacing:14px;text-align:center;padding:12px 0 12px 14px;margin:14px 0}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section id="login" class="login panel hide">
+ <img alt="VERTEX" src="{{LOGO}}">
+ <h1 data-t="loginT"></h1><p data-t="loginP"></p>
+ <form id="pf"><input id="pin" class="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN"><p id="pe" class="bad" role="alert"></p><button class="pri" data-t="connect"></button></form>
+</section>
+<main id="app" class="hide">
+ <header><img alt="VERTEX" src="{{LOGO}}"><div class="sp"></div><span id="free" class="free"></span></header>
+ <section class="panel">
+  <h1 data-t="upT"></h1><p data-t="upP"></p>
+  <div id="drop" class="drop"><b data-t="dropT"></b><div class="row"><label class="btn pri" style="margin:0;color:var(--t)"><span data-t="files"></span><input id="ff" type="file" multiple class="hide"></label><label class="btn" style="margin:0;color:var(--t)"><span data-t="folder"></span><input id="fd" type="file" webkitdirectory class="hide"></label></div></div>
+ </section>
+ <section class="panel hide" id="qp"><h2 data-t="queue"></h2><div id="q"></div></section>
+ <section class="panel"><h2 data-t="lib"></h2><div class="tools"><input id="s" type="search"><select id="pfilter"></select></div><div id="g" class="grid"></div><p id="none" class="hide" data-t="none"></p></section>
+</main>
+</div>
+<dialog id="ed"><form method="dialog" id="ef"><h2 id="et"></h2><div id="eb">
+ <label for="e-title" data-t="fTitle"></label><input id="e-title" maxlength="200">
+ <div class="two"><div><label for="e-genre" data-t="fGenre"></label><input id="e-genre" maxlength="80"></div><div><label for="e-year" data-t="fYear"></label><input id="e-year" type="number" min="0" max="2100"></div></div>
+ <div class="two"><div><label for="e-developer" data-t="fDev"></label><input id="e-developer" maxlength="120"></div><div><label for="e-publisher" data-t="fPub"></label><input id="e-publisher" maxlength="120"></div></div>
+ <label for="e-description" data-t="fDesc"></label><textarea id="e-description" rows="3" maxlength="4000"></textarea>
+ <label for="e-cover" data-t="fCover"></label><input id="e-cover" type="file" accept="image/png,image/jpeg"></div>
+ <p id="ei" style="margin-top:14px"></p><p id="ee" class="bad" role="alert"></p>
+ <div class="row" style="justify-content:flex-end;margin-top:18px"><button id="del" type="button" class="bad"></button><span style="flex:1"></span><button value="x" data-t="close"></button><button id="save" type="button" class="pri" data-t="save"></button></div></form></dialog>
+<script>
+"use strict";
+const de=(navigator.language||"").toLowerCase().startsWith("de");document.documentElement.lang=de?"de":"en";
+const T=de?{loginT:"Mit deiner Konsole verbinden",loginP:"Gib die PIN ein, die im VERTEX Store auf der Konsole steht.",connect:"Verbinden",upT:"Spiele installieren",upP:"VERTEX erkennt das System am Inhalt der Datei. Disc-Spiele mit .cue oder .gdi wählst du zusammen mit allen Spuren oder als ganzen Ordner aus.",dropT:"Dateien oder Ordner hierher ziehen",files:"Dateien wählen",folder:"Ordner wählen",queue:"Übertragungen",lib:"Bibliothek",none:"Keine passenden Spiele.",fTitle:"Titel",fGenre:"Genre",fYear:"Jahr",fDev:"Entwickler",fPub:"Herausgeber",fDesc:"Beschreibung",fCover:"Eigenes Cover (PNG oder JPG)",close:"Schließen",save:"Speichern",
+ search:"Spiel suchen",all:"Alle Systeme",free:" frei",del:"Löschen",sure:"Wirklich löschen?",native:"Dieses Switch-Spiel wird von Horizon verwaltet und kann hier nicht geändert werden.",wait:"Wartet",check:"Wird geprüft …",left:"noch ",cancel:"Abbrechen",retry:"Erneut versuchen",gone:"Abgebrochen",added:"Hinzugefügt",duplicate:"Schon vorhanden",bios_added:"BIOS-Datei gespeichert",staged:"Empfangen, wartet auf die übrigen Dateien",choose:"Welches System?",take:"Übernehmen",missing:"Es fehlen: ",lost:"Verbindung unterbrochen, neuer Versuch …"}
+:{loginT:"Connect to your console",loginP:"Enter the PIN shown in the VERTEX Store on the console.",connect:"Connect",upT:"Install games",upP:"VERTEX recognises the system from the file contents. Select disc games with .cue or .gdi together with all tracks, or as a whole folder.",dropT:"Drop files or folders here",files:"Choose files",folder:"Choose folder",queue:"Transfers",lib:"Library",none:"No matching games.",fTitle:"Title",fGenre:"Genre",fYear:"Year",fDev:"Developer",fPub:"Publisher",fDesc:"Description",fCover:"Own cover (PNG or JPG)",close:"Close",save:"Save",
+ search:"Search games",all:"All systems",free:" free",del:"Delete",sure:"Really delete?",native:"This Switch game is managed by Horizon and cannot be changed here.",wait:"Waiting",check:"Checking …",left:"",cancel:"Cancel",retry:"Try again",gone:"Cancelled",added:"Added",duplicate:"Already exists",bios_added:"BIOS file stored",staged:"Received, waiting for the other files",choose:"Which system?",take:"Apply",missing:"Missing: ",lost:"Connection lost, trying again …"};
+const E=de?{wrong_pin:"Die PIN stimmt nicht.",locked:"Zu viele Versuche. Warte 30 Sekunden und nimm die neue PIN von der Konsole.",no_space:"Auf der SD-Karte ist zu wenig Platz.",file_too_large:"Die Datei ist für die SD-Karte zu groß.",write_failed:"Die SD-Karte lässt sich nicht beschreiben.",file_exists:"Diese Datei wird schon übertragen.",invalid_name:"Der Dateiname ist nicht verwendbar.",unknown_format:"Das Format wird nicht erkannt.",switch_package_unsupported:"NSP- und XCI-Dateien kann VERTEX noch nicht installieren.",damaged_archive:"Das Archiv ist beschädigt.",unsafe_archive:"Das Archiv enthält unsichere Pfade.",no_rom_in_archive:"Im Archiv ist kein Spiel.",multiple_roms_in_archive:"Im Archiv sind mehrere Spiele. Bitte einzeln übertragen.",unsupported_archive:"Dieses Archivformat geht nicht. Nimm ZIP oder die entpackte Datei.",missing_files:"Zur Disc fehlen Dateien.",no_sheet:"Die .cue- oder .gdi-Datei fehlt.",unsafe_sheet:"Die Disc-Beschreibung enthält unsichere Pfade.",bios_exists:"Diese BIOS-Datei gibt es schon.",not_an_image:"Das ist kein PNG- oder JPG-Bild.",empty_file:"Die Datei ist leer.",too_large:"Die Datei ist zu groß."}
+:{wrong_pin:"Wrong PIN.",locked:"Too many attempts. Wait 30 seconds and use the new PIN on the console.",no_space:"Not enough space on the SD card.",file_too_large:"The file is too large for the SD card.",write_failed:"The SD card cannot be written.",file_exists:"This file is already being sent.",invalid_name:"The file name cannot be used.",unknown_format:"Unknown format.",switch_package_unsupported:"VERTEX cannot install NSP and XCI files yet.",damaged_archive:"The archive is damaged.",unsafe_archive:"The archive contains unsafe paths.",no_rom_in_archive:"No game in the archive.",multiple_roms_in_archive:"Several games in the archive. Send them one by one.",unsupported_archive:"Unsupported archive. Use ZIP or the unpacked file.",missing_files:"Files of the disc are missing.",no_sheet:"The .cue or .gdi file is missing.",unsafe_sheet:"The disc sheet contains unsafe paths.",bios_exists:"This BIOS file already exists.",not_an_image:"Not a PNG or JPG image.",empty_file:"The file is empty.",too_large:"The file is too large."};
+const $=i=>document.getElementById(i),err=e=>E[e]||(de?"Fehler: ":"Error: ")+e;
+document.querySelectorAll("[data-t]").forEach(n=>n.textContent=T[n.dataset.t]);$("s").placeholder=T.search;$("s").setAttribute("aria-label",T.search);
+const size=b=>{const l=de?"de":"en",f=(v,u)=>v.toLocaleString(l,{maximumFractionDigits:v<10?1:0})+" "+u;return b>=2**30?f(b/2**30,"GB"):b>=2**20?f(b/2**20,"MB"):f(b/1024,"KB")};
+let state={games:[],platforms:[]};
+async function api(m,p,b){const r=await fetch(p,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch{}if(r.status==401&&p!="/api/session"){show(false);throw{e:"login_required"}}if(!r.ok)throw{e:j.error||r.status,j};return j}
+function show(on){$("app").classList.toggle("hide",!on);$("login").classList.toggle("hide",on);if(!on)$("pin").focus()}
+async function load(){state=await api("GET","/api/state");show(true);$("free").textContent=size(state.free)+T.free;const f=$("pfilter"),v=f.value;f.replaceChildren(new Option(T.all,""),...[...new Set(state.games.map(g=>g.platform))].sort().map(p=>new Option(p,p)));f.value=v;if(f.selectedIndex<0)f.selectedIndex=0;draw()}
+function draw(){const s=$("s").value.toLowerCase(),p=$("pfilter").value,l=state.games.filter(g=>(!p||g.platform==p)&&g.title.toLowerCase().includes(s)).sort((a,b)=>a.title.localeCompare(b.title));$("none").classList.toggle("hide",l.length>0);
+ $("g").replaceChildren(...l.map(g=>{const b=document.createElement("button");b.className="card";const c=document.createElement("div");c.className="c";if(g.cover){c.classList.add("i");const i=new Image;i.loading="lazy";i.alt="";i.src="/api/games/"+encodeURIComponent(g.id)+"/cover?"+rev;c.append(i)}else c.textContent=g.title;const n=document.createElement("span");n.textContent=g.title;const m=document.createElement("small");m.textContent=g.short+(g.size?"  •  "+size(g.size):"");b.append(c,n,m);b.onclick=()=>edit(g);return b}))}
+let rev=Date.now(),cur=null,armed=false;
+function edit(g){cur=g;armed=false;$("et").textContent=g.title;for(const k of["title","genre","developer","publisher","description"])$("e-"+k).value=g[k]||"";$("e-year").value=g.year||"";$("e-cover").value="";$("ee").textContent="";$("ei").textContent=g.native?T.native:g.platform+(g.size?"  •  "+size(g.size):"");$("eb").classList.toggle("hide",g.native);$("save").classList.toggle("hide",g.native);$("del").classList.toggle("hide",g.native);$("del").textContent=T.del;$("ed").showModal()}
+$("save").onclick=async()=>{try{const b={};for(const k of["title","genre","developer","publisher","description"])b[k]=$("e-"+k).value.trim();b.year=+$("e-year").value||0;await api("PATCH","/api/games/"+encodeURIComponent(cur.id),b);const f=$("e-cover").files[0];if(f){const r=await fetch("/api/games/"+encodeURIComponent(cur.id)+"/cover",{method:"PUT",body:f});if(!r.ok){let j={};try{j=await r.json()}catch{}throw{e:j.error||r.status}}rev=Date.now()}$("ed").close();load()}catch(x){$("ee").textContent=err(x.e)}};
+$("del").onclick=async()=>{if(!armed){armed=true;$("del").textContent=T.sure;return}try{await api("DELETE","/api/games/"+encodeURIComponent(cur.id),{confirm:cur.id});$("ed").close();load()}catch(x){$("ee").textContent=err(x.e)}};
+$("s").oninput=draw;$("pfilter").onchange=draw;
+$("pf").onsubmit=async e=>{e.preventDefault();try{await api("POST","/api/session",{pin:$("pin").value});$("pe").textContent="";$("pin").value="";load()}catch(x){$("pe").textContent=err(x.e);$("pin").select()}};
+
+// ---- uploads: one file at a time, in chunks the console confirms ----
+const CH=16*2**20,Q=[];let running=false;
+function item(file,set){const n=document.createElement("div");n.className="up";const h=document.createElement("div");h.className="h";const t=document.createElement("div");t.className="n";t.textContent=file.name;const s=document.createElement("div");s.className="s";s.textContent=T.wait;s.setAttribute("aria-live","polite");const b=document.createElement("button");b.className="sm";b.textContent=T.cancel;h.append(t,s,b);const bar=document.createElement("div");bar.className="bar";const i=document.createElement("i");bar.append(i);n.append(h,bar);$("q").append(n);$("qp").classList.remove("hide");const u={file,set,n,s,b,i,st:"wait",id:null,xhr:null};b.onclick=()=>u.st=="bad"||u.st=="gone"?again(u):stop(u);Q.push(u)}
+function say(u,t,c){u.s.textContent=t;u.s.className="s "+(c||"")}
+function again(u){u.st="wait";u.id=null;u.i.style.width="0";u.b.textContent=T.cancel;say(u,T.wait);pump()}
+async function stop(u){u.st="gone";u.xhr&&u.xhr.abort();u.b.textContent=T.retry;say(u,T.gone);if(u.id)try{await api("DELETE","/api/uploads/"+u.id)}catch{}u.id=null}
+function fail(u,e){if(u.st=="gone")return;u.st="bad";u.b.textContent=T.retry;say(u,err(e),"bad")}
+const chunk=(u,off,end,tick)=>new Promise((ok,no)=>{const x=u.xhr=new XMLHttpRequest;x.open("PUT","/api/uploads/"+u.id+"?offset="+off);x.upload.onprogress=e=>tick(off+e.loaded);x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch{}x.status==200||j.error=="wrong_offset"?ok(j.offset):no({e:j.error||x.status})};x.onerror=()=>no({net:1});x.onabort=()=>no({abort:1});x.send(u.file.slice(off,end))});
+async function send(u){u.st="run";let off,tries=0,t0=performance.now(),b0=0,sp=0;const open=async()=>{const r=await api("POST","/api/uploads",{name:u.file.name,size:u.file.size,...(u.set?{set:u.set}:{})});u.id=r.id;off=r.offset};
+ const tick=n=>{const t=performance.now();if(t-t0>600){const v=(n-b0)/(t-t0)*1000;sp=sp?sp*.7+v*.3:v;t0=t;b0=n}u.i.style.width=n/u.file.size*100+"%";const r=sp>0?(u.file.size-n)/sp:0;say(u,Math.floor(n/u.file.size*100)+" %"+(sp?"  •  "+size(sp)+"/s  •  "+T.left+(r>90?Math.ceil(r/60)+" min":Math.ceil(r)+" s"):""))};
+ try{await open();b0=off}catch(x){return fail(u,x.e||"network")}
+ while(off<u.file.size&&u.st=="run"){try{off=await chunk(u,off,Math.min(u.file.size,off+CH),tick);tries=0}catch(x){if(x.abort||u.st!="run")return;if((x.net||x.e=="busy")&&tries++<8){say(u,T.lost,"warn");await new Promise(r=>setTimeout(r,1500*tries));try{await open()}catch{}continue}return fail(u,x.e||"network")}}
+ if(u.st=="run")await finish(u)}
+async function finish(u,platform){say(u,T.check);u.b.classList.add("hide");try{const r=await api("POST","/api/uploads/"+u.id+"/finish",platform?{platform}:{});if(r.status=="needs_platform")return ask(u,r.candidates);u.i.style.width="100%";if(r.status=="rejected"){u.b.classList.remove("hide");u.id=null;fail(u,r.error);if(r.missing&&r.missing.length)say(u,T.missing+r.missing.join(", "),"bad");return}u.st="done";const g=r.game;await load();const f=state.games.find(x=>x.id==g);say(u,T[r.status]+(f?": "+f.title+" ("+f.short+")":""),r.status=="duplicate"?"warn":"ok")}catch(x){u.b.classList.remove("hide");fail(u,x.e||"network")}}
+function ask(u,c){u.st="ask";say(u,T.choose,"warn");const s=document.createElement("select");s.style.width="auto";s.setAttribute("aria-label",T.choose);(c.length?c:state.platforms).forEach(p=>s.add(new Option(p.name,p.key)));const b=document.createElement("button");b.className="sm pri";b.textContent=T.take;b.onclick=()=>{s.remove();b.remove();finish(u,s.value)};u.n.querySelector(".h").append(s,b)}
+async function pump(){if(running)return;running=true;for(let u;u=Q.find(x=>x.st=="wait");)await send(u);running=false}
+const ext=n=>n.slice(n.lastIndexOf(".")+1).toLowerCase(),base=n=>n.replace(/^.*[\\/]/,"").toLowerCase();
+async function add(list){list=[...list].filter(f=>f.size&&!f.name.startsWith("."));const used=new Set;
+ // A disc sheet and its tracks form one set; the sheet goes last.
+ for(const k of["m3u","gdi","cue"])for(const f of list.filter(f=>ext(f.name)==k&&!used.has(f))){const names=async f=>{const t=await f.text(),e=ext(f.name);return(e=="cue"?[...t.matchAll(/^\s*FILE\s+(?:"([^"]+)"|(\S+))/gim)].map(m=>m[1]||m[2]):e=="gdi"?t.split(/\r?\n/).slice(1).map(l=>(l.match(/^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))/)||[]).slice(1).find(Boolean)):t.split(/\r?\n/).filter(l=>l.trim()&&l[0]!="#")).filter(Boolean).map(base)};
+  const set=[],visit=async s=>{for(const n of await names(s)){const p=list.find(x=>x.name.toLowerCase()==n&&!used.has(x)&&x!=f);if(p&&!set.includes(p)){set.push(p);if(ext(p.name)=="cue")await visit(p)}}};await visit(f);const name=f.name.replace(/\.[^.]+$/,"");for(const p of set){used.add(p);item(p,name)}used.add(f);item(f,name)}
+ for(const f of list)if(!used.has(f))item(f,null);pump()}
+$("ff").onchange=$("fd").onchange=e=>{add(e.target.files);e.target.value=""};
+const walk=async e=>{if(e.isFile)return[await new Promise((r,n)=>e.file(r,n))];const rd=e.createReader(),o=[];for(;;){const b=await new Promise((r,n)=>rd.readEntries(r,n));if(!b.length)break;for(const x of b)o.push(...await walk(x))}return o};
+const dz=$("drop");addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("on")});addEventListener("dragleave",e=>{if(!e.relatedTarget)dz.classList.remove("on")});
+addEventListener("drop",async e=>{e.preventDefault();dz.classList.remove("on");if($("app").classList.contains("hide"))return;const en=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);if(en.length){const o=[];for(const x of en)o.push(...await walk(x));add(o)}else add(e.dataTransfer.files)});
+addEventListener("beforeunload",e=>{if(Q.some(u=>u.st=="run"||u.st=="wait"))e.preventDefault()});
+load().catch(()=>show(false));
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+fceumm libretro-fceumm/fceumm_libretro_libnx.a
+snes9x snes9x/libretro/snes9x_libretro_libnx.a
+gambatte gambatte-libretro/gambatte_libretro_libnx.a
+mgba mgba/b/mgba_libretro.a
+genesis_plus_gx Genesis-Plus-GX/genesis_plus_gx_libretro_libnx.a
+picodrive picodrive/picodrive_libretro_libnx.a
+pcsx_rearmed pcsx_rearmed/pcsx_rearmed_libretro_libnx.a
+mednafen_pce_fast beetle-pce-fast-libretro/mednafen_pce_fast_libretro_libnx.a
+stella2014 stella2014-libretro/stella2014_libretro_libnx.a

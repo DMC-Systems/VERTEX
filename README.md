@@ -30,10 +30,18 @@ VERTEX is an in-development console system environment designed for the Nintendo
 
 ## Project status
 
-**Pre-development / feasibility stage.** No working firmware, emulator bundle or hardware-tested release is available yet. Platform and firmware compatibility must be established before implementation.
+**0.1.0-alpha.1: compiled and tested on a PC, not yet tested on a console.** See the [compatibility matrix](docs/COMPATIBILITY.md) for the exact state of each function.
 
-## Getting started
+![VERTEX home screen, rendered on a PC with sample data](docs/images/home.png)
 
-See the [development brief](docs/DEVELOPMENT.md) and [roadmap](docs/ROADMAP.md). The first milestone is a safe proof of concept in EmuMMC.
+## Documentation
+
+- [Installation, removal and recovery](docs/INSTALL.md) ([Deutsch](docs/INSTALL.de.md))
+- [Feasibility analysis](docs/FEASIBILITY.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Compatibility matrix](docs/COMPATIBILITY.md)
+- [Building](docs/BUILDING.md)
+- [Roadmap](docs/ROADMAP.md), [development brief](docs/DEVELOPMENT.md)
+- [Third-party components and licences](THIRD_PARTY.md)
 
 VERTEX is a project by DMC Systems.
