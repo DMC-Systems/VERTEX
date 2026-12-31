@@ -643,7 +643,8 @@ void App::draw_details() {
     }
     for (auto &l : g_.wrap(M, 27, desc, 740, 3)) { g_.text(M, 27, x, y, l, kDim); y += 40; }
 
-    auto &s = profile_ ? profile_->stats(g->id) : *std::make_unique<PlayStats>();
+    PlayStats none;
+    auto &s = profile_ ? profile_->stats(g->id) : none;
     bool running = suspended_ && g->title_id == suspended_;
     ui_.default_focus(hash_id("d-play"));
     if (button("d-play", {kLeftX, 640, 560, 106}, running ? L("Fortsetzen", "Resume") : L("Spielen", "Play"), icon::play_, true)) { play(g->id); return; }

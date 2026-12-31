@@ -26,7 +26,12 @@ void box_blur(std::vector<uint8_t> &p, int w, int h, int r) {
 }
 }
 
-void Textures::start(Gfx *g, Loader l) { g_ = g; load_ = std::move(l); quit_ = false; thread_ = std::thread([this] { run(); }); }
+void Textures::start(Gfx *g, Loader l) {
+    g_ = g; load_ = std::move(l); quit_ = false;
+#ifndef VERTEX_SINGLE_THREAD
+    thread_ = std::thread([this] { run(); });
+#endif
+}
 
 void Textures::stop() {
     { std::lock_guard l(m_); quit_ = true; }
@@ -92,6 +97,10 @@ void Textures::run() {
 
 void Textures::pump(float dt, int uploads) {
     frame_++;
+#ifdef VERTEX_SINGLE_THREAD
+    // The browser build has no threads: decode one picture per frame here.
+    if (!todo_.empty()) { Job j; j.key = std::move(todo_.front()); todo_.pop_front(); decode(j); done_.push_back(std::move(j)); }
+#endif
     while (uploads-- > 0) {
         Job j;
         { std::lock_guard l(m_); if (done_.empty()) break; j = std::move(done_.front()); done_.pop_front(); }
