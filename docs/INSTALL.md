@@ -4,11 +4,13 @@ This is an alpha that has **never run on a console**. Use it only in an emuMMC a
 
 ## 1. Prepare the card
 
-1. Copy everything on the SD card to your computer. Partitioning erases the card.
+1. Copy everything on the SD card to your computer. Partitioning formats the card.
 2. Start hekate. Make sure a full backup exists: *Tools > Backup eMMC*, both *eMMC BOOT0 & BOOT1* and *eMMC RAW GPP*. Copy it to the computer.
-3. *Tools > Partition SD Card*. Give the *emuMMC (RAW)* slider at least the size of the internal storage (29 GB on a V1) and leave Android and Linux at 0. hekate keeps the files on the card only if they are about 1 GB or less in total.
+3. *Tools > Partition SD Card*. Give the *emuMMC (RAW)* slider at least the size of the internal storage (29 GB on a V1) and leave Android and Linux at 0. hekate backs the files up and restores them only if they are about 1.2 GB or less in total; it must show "Your files will be backed up and restored!".
 4. Back in the main menu: *emuMMC > Create emuMMC > SD Partition*, pick the partition. hekate enables it when it is done. The *emuMMC* window must now show the type *SD Raw Partition* instead of "emuMMC is disabled".
 5. Start Atmosphère through the emuMMC entry **without VERTEX**. In *System Settings > System* the version must end with `E`. Start one of your games once.
+
+Alternative without partitioning: with more than 30 GB free, skip step 3 and choose *SD File* in step 4. The card is not formatted; it is somewhat slower.
 
 Games stored on the SD card and mods are not copied into an emuMMC by hekate. Restore `/atmosphere/contents` from your copy to keep mods.
 
