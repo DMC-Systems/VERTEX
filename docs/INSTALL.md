@@ -2,6 +2,19 @@
 
 This is an alpha that has **never run on a console**. Use it only in an emuMMC and keep a NAND backup.
 
+## Which Atmosphère?
+
+A yellow screen right after launching usually means that Atmosphère is older than the firmware. Check the firmware in *System Settings > System* of the original system first.
+
+| Firmware | Atmosphère |
+| --- | --- |
+| 22.5.0 | 1.11.2 or newer |
+| 23.0.0, 23.0.1 | 1.12.0 or newer |
+| 23.5.0 | 1.12.2 or newer |
+| 23.6.0 | 1.12.3 or newer |
+
+VERTEX 0.1.0-alpha.2 is built for firmware up to 23.6.x and stops on anything newer.
+
 ## 1. Prepare the card
 
 1. Copy everything on the SD card to your computer. Partitioning formats the card.

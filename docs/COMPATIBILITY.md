@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.1. **Nothing has been tested on a real Switch yet.**
+State of 0.1.0-alpha.2, built for firmware up to 23.6.x (Atmosphère 1.12.3). **Nothing has been tested on a real Switch yet.**
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 

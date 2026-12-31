@@ -2,6 +2,19 @@
 
 Dies ist eine Alpha-Version, die **noch nie auf einer Konsole gelaufen ist**. Nutze sie nur in einer emuMMC und behalte ein NAND-Backup.
 
+## Welches Atmosphère?
+
+Ein gelber Bildschirm direkt nach dem Start heißt meistens, dass Atmosphère älter ist als die Firmware. Schau zuerst im Originalsystem unter *Systemeinstellungen > Konsole* nach der Firmware.
+
+| Firmware | Atmosphère |
+| --- | --- |
+| 22.5.0 | 1.11.2 oder neuer |
+| 23.0.0, 23.0.1 | 1.12.0 oder neuer |
+| 23.5.0 | 1.12.2 oder neuer |
+| 23.6.0 | 1.12.3 oder neuer |
+
+VERTEX 0.1.0-alpha.2 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
+
 ## 1. Karte vorbereiten
 
 1. Kopiere alles von der SD-Karte auf deinen Computer. Beim Partitionieren wird die Karte formatiert.
