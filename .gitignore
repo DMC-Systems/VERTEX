@@ -1,0 +1,28 @@
+# Build artifacts
+build/
+/dist/
+/out/
+*.o
+*.elf
+*.nro
+*.nso
+*.nsp
+*.xci
+*.dmp
+
+# Local development
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
+.cache/
+__pycache__/
+
+# Local game data
+/roms/
+/bios/
+/saves/
+/keys/
+/firmware/
