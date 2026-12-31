@@ -1,0 +1,176 @@
+diff --git a/libs/uCommon/include/ul/loader/loader_TargetTypes.hpp b/libs/uCommon/include/ul/loader/loader_TargetTypes.hpp
+index f3d2f71..4ea2de8 100755
+--- a/libs/uCommon/include/ul/loader/loader_TargetTypes.hpp
++++ b/libs/uCommon/include/ul/loader/loader_TargetTypes.hpp
+@@ -10,7 +10,7 @@ namespace ul::loader {
+     // We take advantage of this "text" support hbloader/hbmenu have, uMenu can show custom captions
+ 
+     constexpr size_t MenuCaptionSize = 1024;
+-    constexpr char MenuCaptionHeader[] = "Loaded by uLoader v" UL_VERSION " - uLaunch's custom hbloader replacement ;)";
++    constexpr char MenuCaptionHeader[] = "Loaded by uLoader v" UL_VERSION " - VERTEX homebrew loader (based on uLoader)";
+ 
+     struct TargetInput {
+         static constexpr u32 Magic = 0x49444C55; // "ULDI"
+diff --git a/libs/uCommon/include/ul/smi/smi_Protocol.hpp b/libs/uCommon/include/ul/smi/smi_Protocol.hpp
+index 7dd331d..d3a78c2 100755
+--- a/libs/uCommon/include/ul/smi/smi_Protocol.hpp
++++ b/libs/uCommon/include/ul/smi/smi_Protocol.hpp
+@@ -79,7 +79,9 @@ namespace ul::smi {
+         ListInVerifyApplications,
+         NotifyWarnedAboutOutdatedTheme,
+         TerminateMenu,
+-        OpenControllerKeyRemapping
++        OpenControllerKeyRemapping,
++        VertexReportShellHealthy, // VERTEX: the shell rendered and is responsive
++        VertexPowerAction         // VERTEX: u32 vertex::PowerAction
+     };
+ 
+     struct SystemStatus {
+diff --git a/libs/uCommon/include/ul/ul_Include.hpp b/libs/uCommon/include/ul/ul_Include.hpp
+index 4f51b9f..ea29b96 100644
+--- a/libs/uCommon/include/ul/ul_Include.hpp
++++ b/libs/uCommon/include/ul/ul_Include.hpp
+@@ -9,27 +9,27 @@
+ 
+ namespace ul {
+ 
+-    constexpr const char RootPath[] = "sdmc:/ulaunch";
++    constexpr const char RootPath[] = "sdmc:/vertex/system";
+     constexpr const char DefaultLanguage[] = "en";
+ 
+-    constexpr const char SysMMCConfigPath[] = "sdmc:/ulaunch/sys-config.cfg";
+-    constexpr const char EmuMMCConfigPath[] = "sdmc:/ulaunch/emu-config.cfg";
++    constexpr const char SysMMCConfigPath[] = "sdmc:/vertex/system/sys-config.cfg";
++    constexpr const char EmuMMCConfigPath[] = "sdmc:/vertex/system/emu-config.cfg";
+ 
+-    constexpr const char ThemesPath[] = "sdmc:/ulaunch/themes";
++    constexpr const char ThemesPath[] = "sdmc:/vertex/system/themes";
+     constexpr const char DefaultThemePath[] = "romfs:/default";
+ 
+-    constexpr const char MenuLanguagesPath[] = "sdmc:/ulaunch/lang/uMenu";
+-    constexpr const char MenuRomfsFile[] = "sdmc:/ulaunch/bin/uMenu/romfs.bin";
++    constexpr const char MenuLanguagesPath[] = "sdmc:/vertex/system/lang/uMenu";
++    constexpr const char MenuRomfsFile[] = "sdmc:/vertex/system/bin/uMenu/romfs.bin";
+ 
+     constexpr const char BuiltinMenuLanguagesPath[] = "romfs:/lang";
+ 
+-    constexpr const char RootCachePath[] = "sdmc:/ulaunch/cache";
+-    constexpr const char HomebrewCachePath[] = "sdmc:/ulaunch/cache/hb";
+-    constexpr const char ApplicationCachePath[] = "sdmc:/ulaunch/cache/app";
+-    constexpr const char ThemePreviewCachePath[] = "sdmc:/ulaunch/cache/preview";
+-    constexpr const char ActiveThemeCachePath[] = "sdmc:/ulaunch/cache/active";
++    constexpr const char RootCachePath[] = "sdmc:/vertex/system/cache";
++    constexpr const char HomebrewCachePath[] = "sdmc:/vertex/system/cache/hb";
++    constexpr const char ApplicationCachePath[] = "sdmc:/vertex/system/cache/app";
++    constexpr const char ThemePreviewCachePath[] = "sdmc:/vertex/system/cache/preview";
++    constexpr const char ActiveThemeCachePath[] = "sdmc:/vertex/system/cache/active";
+ 
+-    constexpr const char ManagerLanguagesPath[] = "sdmc:/ulaunch/lang/uManager";
++    constexpr const char ManagerLanguagesPath[] = "sdmc:/vertex/system/lang/uManager";
+ 
+     constexpr const char HbmenuPath[] = "sdmc:/hbmenu.nro";
+     constexpr const char ManagerPath[] = "sdmc:/switch/uManager.nro";
+@@ -44,17 +44,17 @@ namespace ul {
+ 
+     //////////////////////
+ 
+-    constexpr const char PreV100MenuPath[] = "sdmc:/ulaunch/entries";
+-    constexpr const char PreV100ApplicationCachePath[] = "sdmc:/ulaunch/titles";
+-    constexpr const char PreV100HomebrewCachePath[] = "sdmc:/ulaunch/nro";
+-    constexpr const char PreV100AccountCachePath[] = "sdmc:/ulaunch/user";
++    constexpr const char PreV100MenuPath[] = "sdmc:/vertex/system/entries";
++    constexpr const char PreV100ApplicationCachePath[] = "sdmc:/vertex/system/titles";
++    constexpr const char PreV100HomebrewCachePath[] = "sdmc:/vertex/system/nro";
++    constexpr const char PreV100AccountCachePath[] = "sdmc:/vertex/system/user";
+ 
+-    constexpr const char V100_V110MenuPath[] = "sdmc:/ulaunch/menu";
++    constexpr const char V100_V110MenuPath[] = "sdmc:/vertex/system/menu";
+ 
+-    constexpr const char PreV120AccountCachePath[] = "sdmc:/ulaunch/cache/acc";
+-    constexpr const char PreV120ApplicationCachePath[] = "sdmc:/ulaunch/cache/app";
++    constexpr const char PreV120AccountCachePath[] = "sdmc:/vertex/system/cache/acc";
++    constexpr const char PreV120ApplicationCachePath[] = "sdmc:/vertex/system/cache/app";
+ 
+-    constexpr const char PreV120ConfigPath[] = "sdmc:/ulaunch/config.cfg";
++    constexpr const char PreV120ConfigPath[] = "sdmc:/vertex/system/config.cfg";
+ 
+     //////////////////////
+ 
+diff --git a/projects/uSystem/source/main.cpp b/projects/uSystem/source/main.cpp
+index 2d6aca3..1c0ace3 100644
+--- a/projects/uSystem/source/main.cpp
++++ b/projects/uSystem/source/main.cpp
+@@ -14,6 +14,7 @@
+ #include <ul/util/util_Scope.hpp>
+ #include <ul/util/util_Size.hpp>
+ #include <ul/fs/fs_Stdio.hpp>
++#include <ul/system/vertex/vertex_Guard.hpp>
+ #include <queue>
+ #include <unordered_set>
+ 
+@@ -453,10 +454,11 @@ namespace {
+ 
+     Result LaunchMenu(const ul::smi::MenuStartMode st_mode) {
+         g_LastLibraryAppletLaunchedNotMenu = false;
++        ul::system::vertex::OnShellLaunch();
+         UpdateStatus();
+ 
+         UL_LOG_INFO("Launching uMenu with start mode %d...", static_cast<u32>(st_mode));
+-        return ecs::RegisterLaunchAsApplet(la::GetMenuProgramId(), static_cast<u32>(st_mode), "/ulaunch/bin/uMenu", std::addressof(g_CurrentStatus), sizeof(g_CurrentStatus));
++        return ecs::RegisterLaunchAsApplet(la::GetMenuProgramId(), static_cast<u32>(st_mode), "/vertex/bin/shell", std::addressof(g_CurrentStatus), sizeof(g_CurrentStatus));
+     }
+ 
+     void ApplicationVerifyMain(void *ctx_raw) {
+@@ -952,6 +954,16 @@ namespace {
+                             });
+                             break;
+                         }
++                        case ul::smi::SystemMessage::VertexReportShellHealthy: {
++                            ul::system::vertex::OnShellHealthy();
++                            break;
++                        }
++                        case ul::smi::SystemMessage::VertexPowerAction: {
++                            u32 power_action;
++                            UL_RC_TRY(reader.Pop(power_action));
++                            ul::system::vertex::RequestPowerAction(power_action);
++                            break;
++                        }
+                         case ul::smi::SystemMessage::OpenControllerKeyRemapping: {
+                             u32 npad_style_set;
+                             HidNpadJoyHoldType hold_type;
+@@ -1051,7 +1063,7 @@ namespace {
+                     }
+     
+                     // TODO (new): consider not asserting and sending the error result to uMenu instead? same for various other asserts in this code...
+-                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplet(hb_applet_takeover_program_id, 0, "/ulaunch/bin/uLoader/applet", &action.launch_loader.target_input, sizeof(action.launch_loader.target_input)));
++                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplet(hb_applet_takeover_program_id, 0, "/vertex/bin/loader/applet", &action.launch_loader.target_input, sizeof(action.launch_loader.target_input)));
+ 
+                     g_LastLibraryAppletLaunchedNotMenu = true;
+                     
+@@ -1074,7 +1086,7 @@ namespace {
+                         action.launch_homebrew_application.app_target_input.is_auto_game_recording = true;
+                     }
+ 
+-                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, "/ulaunch/bin/uLoader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser));
++                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, "/vertex/bin/loader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser));
+ 
+                     // Store target input of the launched application
+                     g_LastHomebrewApplicationLaunchTarget = action.launch_homebrew_application.app_target_input;
+@@ -1188,6 +1200,7 @@ namespace {
+     }
+ 
+     void MainLoop() {
++        ul::system::vertex::ProcessPowerAction();
+         HandleGeneralChannelMessage();
+         HandleAppletMessage();
+         HandleMenuMessage();
+@@ -1599,6 +1612,9 @@ namespace ams {
+     // uSystem handles basic qlaunch functionality since it is the back-end of the project, communicating with uMenu when neccessary
+ 
+     void Main() {
++        // VERTEX: decide first whether we may run at all (may reboot into the stock HOME menu)
++        ul::system::vertex::RunBootGuard();
++
+         // Initialize everything
+         Initialize();
+ 

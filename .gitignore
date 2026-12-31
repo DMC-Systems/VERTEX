@@ -1,14 +1,17 @@
 # Build artifacts
-build/
-/dist/
 /out/
+/build/
+/dist/
 *.o
+*.d
 *.elf
 *.nro
 *.nso
 *.nsp
 *.xci
+*.npdm
 *.dmp
+__pycache__/
 
 # Local development
 .env
@@ -18,7 +21,6 @@ build/
 .vscode/
 .idea/
 .cache/
-__pycache__/
 
 # Local game data
 /roms/

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#pragma once
+#include <vertex/paths.hpp>
+#include <cstdint>
+#include <string>
+
+namespace vertex {
+
+struct Settings {
+    std::string language = "auto";      // auto, de, en
+    uint32_t accent = 0x9B3DFF;         // 0xRRGGBB
+    bool sounds = true;
+    bool boot_animation = true;
+    bool online_metadata = true;        // cover download from the libretro thumbnail server
+    bool setup_done = false;
+    // emulation
+    bool auto_save_state = false;       // resume where the game was left
+    bool crt_filter = false;
+    bool integer_scale = false;
+    bool show_fps = false;
+    bool rewind = false;
+    int aspect = 0;                     // 0 core provided, 1 full screen
+
+    void load(const Paths &p);
+    bool save(const Paths &p) const;
+};
+
+}
