@@ -1,6 +1,6 @@
 <div align="center">
 
-# VERTEX
+<img src="assets/logo.png" alt="VERTEX" width="520" />
 
 **A unified console platform by DMC Systems**
 
@@ -21,6 +21,12 @@ VERTEX is an in-development console system environment designed for the Nintendo
 - **Unified library** — browse all games, covers, favorites and platform filters in one dashboard.
 - **VERTEX Store** — import games from a browser using a PIN-protected local network installer.
 - **System experience** — original profiles, settings, control center, boot animation and recovery tools.
+
+## Design concept
+
+![VERTEX interface concept](assets/ui-concept.png)
+
+[Boot animation reference](assets/boot-animation.gif)
 
 ## Project status
 
