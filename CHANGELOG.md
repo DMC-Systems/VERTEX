@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.5 (2027-01-01)
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- Large games in ZIP files (Nintendo DS, Nintendo 64) are checked piece by piece and no longer need up to 130 MB of memory. This is the most likely cause of the three times alpha.3 closed with error 2345-0008 while files were being sent
+- ZIP files with games larger than 64 MB are accepted
+- If the console runs out of memory during an upload, a cover download or an update, only that step fails; the menu keeps running
+- If the menu still has to stop, the reason is written to `/vertex/state/shell_error.txt`
+
 ## 0.1.0-alpha.4 (2027-01-01)
 
 Compiled and tested on a PC, not yet tested on a console. No game has been started with the new emulators yet.

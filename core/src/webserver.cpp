@@ -5,6 +5,7 @@
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
 #include <algorithm>
+#include <new>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <chrono>
@@ -202,10 +203,22 @@ void WebServer::accept_loop() {
         if (conns_.size() >= kMaxConnections || (!cfg_.allow_non_private_clients && !is_private(ntohl(a.sin_addr.s_addr)))) { ::close(fd); continue; }
         int one = 1;
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-        conns_.push_back(std::make_unique<Conn>());
-        auto *c = conns_.back().get();
-        c->fd = fd;
-        c->thread = std::thread([this, c] { serve(*c); ::shutdown(c->fd, SHUT_RDWR); c->done = true; });
+        // An exception that leaves a thread would end the whole menu, so a request
+        // that runs out of memory only fails, and the browser can try again.
+        try {
+            auto n = std::make_unique<Conn>();
+            auto *c = n.get();
+            c->fd = fd;
+            conns_.reserve(kMaxConnections);
+            n->thread = std::thread([this, c] {
+                try { serve(*c); }
+                catch (const std::bad_alloc &) { try { c->error(500, "out_of_memory", false); } catch (...) {} }
+                catch (...) { try { c->error(500, "console_error", false); } catch (...) {} }
+                ::shutdown(c->fd, SHUT_RDWR);
+                c->done = true;
+            });
+            conns_.push_back(std::move(n));
+        } catch (...) { ::close(fd); }
     }
 }
 
@@ -425,19 +438,20 @@ bool WebServer::put_chunk(Conn &c, Request &rq, const std::string &id) {
     int fd = ::open(u->path.c_str(), O_WRONLY);
     if (fd < 0 || ::lseek(fd, off, SEEK_SET) < 0) { if (fd >= 0) ::close(fd); return c.error(500, "write_failed", false); }
 
+    std::unique_ptr<char[]> buf(new (std::nothrow) char[kIoBuffer]);
+    if (!buf) { ::close(fd); return c.error(500, "out_of_memory", false); }
     u->active = true;
     active_++;
-    std::vector<char> buf(kIoBuffer);
     uint64_t left = rq.length, mark = 0;
     double t0 = monof();
     bool net_ok = true, disk_ok = true;
     size_t fill = 0;
     while (left && running_ && !u->cancelled) {
-        ssize_t k = c.recv_some(buf.data() + fill, std::min<uint64_t>(buf.size() - fill, left));
+        ssize_t k = c.recv_some(buf.get() + fill, std::min<uint64_t>(kIoBuffer - fill, left));
         if (k <= 0) { net_ok = false; }
         else { fill += k; left -= k; }
-        if (fill == buf.size() || left == 0 || !net_ok) {
-            for (size_t w = 0; w < fill;) { ssize_t n = ::write(fd, buf.data() + w, fill - w); if (n <= 0) { disk_ok = false; break; } w += n; }
+        if (fill == kIoBuffer || left == 0 || !net_ok) {
+            for (size_t w = 0; w < fill;) { ssize_t n = ::write(fd, buf.get() + w, fill - w); if (n <= 0) { disk_ok = false; break; } w += n; }
             if (!disk_ok) break;
             u->received += fill;        // only bytes that are on the card count
             mark += fill;

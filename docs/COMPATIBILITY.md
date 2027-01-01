@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.4, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 itself has not run on a console yet; on 2026-12-31 alpha.2 started into VERTEX on a real Switch V1 (firmware 23.6.0, emuMMC). Everything else is still untested on hardware.
+State of 0.1.0-alpha.5, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 and alpha.5 have not run on a console yet. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -16,8 +16,8 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Album: pictures and videos of Horizon and `/vertex/screenshots` | x | x | mock | - | view, filter, delete; videos play in the system album |
 | Native games: list, start, suspend, resume, close | x | x | mock | - | only the UI flow is tested, with a simulated system |
 | Mods in `/atmosphere/contents`, e.g. DMC EXPANSION | x | x | - | - | VERTEX does not touch them; Atmosphère loads them as before |
-| Web store: PIN, upload, detection, rename, cover, delete | x | x | x | - | tested in Chrome against the PC build |
-| Covers from libretro-thumbnails | x | x | - | - | needs internet; placeholder otherwise |
+| Web store: PIN, upload, detection, rename, cover, delete | x | x | x | x | uploads of NES, SNES and DS games arrived with alpha.3; alpha.3 also closed three times while files were being sent, the likely cause is fixed in alpha.5 but not confirmed on hardware |
+| Covers from libretro-thumbnails | x | x | - | x | needs internet; placeholder otherwise |
 | Software update from GitHub or PC | x | x | x | - | GitHub needs a public release; unpacking, file moves and going back are tested on a PC |
 | Brightness, volume, wireless, pairing, sleep, restart, power off | x | x | mock | - | |
 | Screenshot from the control center | x | x | - | - | VERTEX screens only |

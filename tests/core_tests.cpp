@@ -5,12 +5,23 @@
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
 #include <arpa/inet.h>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <functional>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <zlib.h>
+
+#include <cstdlib>
+#include <new>
+
+// The console menu runs with little memory. Large blocks fail when a test asks for it.
+static std::atomic<size_t> largest_block{SIZE_MAX};
+void *operator new(size_t n) { if (n > largest_block) throw std::bad_alloc(); if (void *p = malloc(n ? n : 1)) return p; throw std::bad_alloc(); }
+void *operator new(size_t n, const std::nothrow_t &) noexcept { return n > largest_block ? nullptr : malloc(n ? n : 1); }
+void operator delete(void *p) noexcept { free(p); }
+void operator delete(void *p, size_t) noexcept { free(p); }
 
 using namespace vertex;
 static int checks, failures;
@@ -69,6 +80,16 @@ static void test_identify() {
     auto b = id("a.nsp", pfs0("0100000000010000000000000000000b.tik")), u = id("a.nsp", pfs0("0100000000010800000000000000000b.tik")), d = id("a.nsp", pfs0("0100000000011001000000000000000b.tik"));
     CHECK(b.switch_content == SwitchContent::Base); CHECK(u.switch_content == SwitchContent::Update); CHECK(d.switch_content == SwitchContent::AddOn);
     auto z = id("a.zip", zip({{"Game.gba", gba()}, {"read.txt", "hi"}})); CHECK(z.platform == Platform::GBA && z.crc32 == a.crc32 && z.inner_name == "Game.gba");
+    {   // A zipped DS game of 64 MiB, as sent to alpha.3 on the console.
+        S big(64u << 20, 0); uint32_t x = 1; for (size_t i = 0; i < big.size(); i += 64) { x = x * 1664525 + 1013904223; big[i] = char(x >> 9); }
+        poke(big, 0xc0, S("\x24\xFF\xAE\x51", 4)); poke(big, 0x15c, S("\x56\xCF", 2));
+        auto crc = uint32_t(crc32(0, reinterpret_cast<const Bytef *>(big.data()), uInt(big.size()))); auto packed = zip({{"Big.nds", big}}); put("big.zip", packed);
+        auto at = packed.size() / 2; packed[at] ^= 0x55; put("bad.zip", packed);
+        largest_block = 20u << 20;
+        try { auto b = identify(tmp + "/big.zip", "big.zip"); CHECK(b.platform == Platform::NDS && b.crc32 == crc && b.inner_name == "Big.nds"); CHECK(identify(tmp + "/bad.zip", "bad.zip").error == "damaged_archive"); }
+        catch (const std::bad_alloc &) { CHECK(!"out of memory"); }
+        largest_block = SIZE_MAX;
+    }
     CHECK(id("a.zip", zip({{"../../evil.gba", gba()}})).error == "unsafe_archive"); CHECK(id("a.zip", zip({{"/abs.gba", gba()}})).error == "unsafe_archive"); CHECK(id("a.zip", zip({{"x\\..\\..\\y.gba", gba()}})).error == "unsafe_archive");
     CHECK(id("a.zip", zip({{"bomb.gba", S(1000, 0)}}, true)).error == "unsafe_archive"); CHECK(id("a.zip", zip({{"1.gb", gb(false)}, {"2.gb", gb(true)}})).error == "multiple_roms_in_archive");
     CHECK(id("a.zip", zip({{"201-p1.p1", "a"}, {"201-c1.c1", "b"}})).platform == Platform::NeoGeo); CHECK(id("a.zip", zip({{"epr-1.6b", "a"}, {"mpr-2.11", "b"}})).platform == Platform::Arcade);
@@ -155,6 +176,11 @@ static void test_server() {
     CHECK(http("POST", "/api/session", "{\"pin\":\"" + bad + "\"}").code == 401);
     auto s = http("POST", "/api/session", "{\"pin\":\"" + pin + "\"}"); CHECK(s.code == 200); auto cp = s.head.find("vertex_session="); cookie = s.head.substr(cp, s.head.find(';', cp) - cp); CHECK(s.head.find("HttpOnly") != S::npos); CHECK(w.client_connected());
     CHECK(http("GET", "/api/state").code == 200);
+    {   // running out of memory fails one request, not the whole menu
+        write_file_atomic(p.covers() + "/big.png", "\x89PNG" + S(3u << 20, 1)); Game g; g.id = "x-1"; g.platform = Platform::GBA; g.file = "gba/none.gba"; g.cover = "big.png"; CHECK(l.upsert(g));
+        CHECK(http("GET", "/api/games/x-1/cover").code == 200); largest_block = 1u << 20; auto oom = http("GET", "/api/games/x-1/cover"); largest_block = SIZE_MAX;
+        CHECK(oom.code == 500 && oom.body == "{\"error\":\"out_of_memory\"}"); CHECK(http("GET", "/api/state").code == 200); l.remove("x-1"); remove_tree(p.covers() + "/big.png");
+    }
     S rom = gba(); rom.resize(700000, 7);
     auto up = http("POST", "/api/uploads", "{\"name\":\"../../../Web Game (USA).gba\",\"size\":" + std::to_string(rom.size()) + "}"); CHECK(up.code == 201); S uid = field(up.body, "id");
     CHECK(http("POST", "/api/uploads/" + uid + "/finish").code == 409); CHECK(http("PUT", "/api/uploads/" + uid + "?offset=5", "abc").code == 409);

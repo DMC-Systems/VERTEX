@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "textures.hpp"
 #include <algorithm>
+#include <memory>
+#include <new>
 #include <stb_image.h>
 #include <stb_image_resize2.h>
 
@@ -64,6 +66,7 @@ void Textures::decode(Job &j) {
     if (!stbi_info_from_memory(src, int(raw.size()), &w, &h, &n) || w < 1 || h < 1 || w > 8192 || h > 8192 || int64_t(w) * h > 24'000'000) return;
     auto *px = stbi_load_from_memory(src, int(raw.size()), &w, &h, &n, 4);
     if (!px) return;
+    std::unique_ptr<stbi_uc, void (*)(void *)> own(px, stbi_image_free);
     int side = j.key.find("-hero.") != j.key.npos || j.key.starts_with("capture:") ? 1600 : kMaxSide;
     float k = std::min(1.f, float(side) / float(std::max(w, h)));
     j.w = std::max(1, int(float(w) * k)); j.h = std::max(1, int(float(h) * k));
@@ -75,7 +78,6 @@ void Textures::decode(Job &j) {
     j.blur.resize(size_t(j.bw * j.bh * 4));
     stbir_resize_uint8_srgb(px, w, h, 0, j.blur.data(), j.bw, j.bh, 0, STBIR_RGBA);
     box_blur(j.blur, j.bw, j.bh, 3);
-    stbi_image_free(px);
     j.ok = true;
 }
 
@@ -88,7 +90,7 @@ void Textures::run() {
             if (quit_) return;
             j.key = std::move(todo_.front()); todo_.pop_front(); busy_++;
         }
-        decode(j);
+        try { decode(j); } catch (const std::bad_alloc &) { j.ok = false; j.px = {}; j.blur = {}; }
         std::lock_guard l(m_);
         busy_--;
         done_.push_back(std::move(j));

@@ -41,8 +41,8 @@ struct FileSource : Source {
 };
 
 struct MemSource : Source {
-    Bytes d;
-    explicit MemSource(Bytes b) : d(std::move(b)) { size = d.size(); }
+    Bytes d;        // may hold only the beginning of `size` bytes
+    explicit MemSource(Bytes b, uint64_t full) : d(std::move(b)) { size = full; }
     size_t read(uint64_t off, void *out, size_t n) override {
         if (off >= d.size()) return 0;
         n = std::min<uint64_t>(n, d.size() - off);
@@ -314,19 +314,40 @@ bool zip_entries(Source &s, std::vector<ZipEntry> &out, std::string &err) {
     return true;
 }
 
-bool zip_extract(Source &s, const ZipEntry &e, Bytes &out) {
-    if (e.usize > (68u << 20) || e.csize > (68u << 20)) return false;
+// Unpacks a member piece by piece and checks its checksum. Only the first
+// `keep` bytes stay in memory: a console menu has no room for a whole DS game.
+bool zip_head(Source &s, const ZipEntry &e, size_t keep, Bytes &out) {
     auto h = s.get(e.offset, 30);
-    if (h.size() < 30 || le32(h.data()) != 0x04034b50) return false;
-    auto in = s.get(e.offset + 30 + le16(&h[26]) + le16(&h[28]), e.csize);
-    if (in.size() != e.csize) return false;
-    if (e.method == 0) { out = std::move(in); return true; }
-    if (e.method != 8) return false;
-    out.resize(e.usize);
-    z_stream z{}; if (inflateInit2(&z, -15) != Z_OK) return false;
-    z.next_in = in.data(); z.avail_in = in.size(); z.next_out = out.data(); z.avail_out = out.size();
-    int rc = inflate(&z, Z_FINISH); bool ok = rc == Z_STREAM_END && z.total_out == e.usize; inflateEnd(&z);
-    return ok && ::crc32(0, out.data(), out.size()) == e.crc;
+    if (h.size() < 30 || le32(h.data()) != 0x04034b50 || (e.method != 0 && e.method != 8)) return false;
+    uint64_t pos = e.offset + 30 + le16(&h[26]) + le16(&h[28]), left = e.csize, total = 0;
+    uint32_t crc = ::crc32(0, nullptr, 0);
+    Bytes in(64 * 1024), buf(64 * 1024);
+    auto take = [&](const uint8_t *p, size_t n) {
+        crc = ::crc32(crc, p, uInt(n)); total += n;
+        if (out.size() < keep) out.insert(out.end(), p, p + std::min(n, keep - out.size()));
+        return total <= e.usize;
+    };
+    out.reserve(size_t(std::min<uint64_t>(keep, e.usize)));
+    z_stream z{};
+    if (e.method == 8 && inflateInit2(&z, -15) != Z_OK) return false;
+    int rc = e.method == 8 ? Z_OK : Z_STREAM_END;
+    bool ok = true;
+    while (ok && left && (e.method == 0 || rc == Z_OK)) {
+        size_t n = s.read(pos, in.data(), size_t(std::min<uint64_t>(in.size(), left)));
+        if (!n) { ok = false; break; }
+        pos += n; left -= n;
+        if (e.method == 0) { ok = take(in.data(), n); continue; }
+        z.next_in = in.data(); z.avail_in = uInt(n);
+        do {
+            z.next_out = buf.data(); z.avail_out = uInt(buf.size());
+            rc = inflate(&z, Z_NO_FLUSH);
+            if (rc != Z_OK && rc != Z_STREAM_END && rc != Z_BUF_ERROR) { ok = false; break; }
+            ok = take(buf.data(), buf.size() - z.avail_out);
+            if (rc == Z_BUF_ERROR) { rc = Z_OK; break; }        // wants more input
+        } while (ok && rc == Z_OK && (z.avail_in || !z.avail_out));
+    }
+    if (e.method == 8) inflateEnd(&z);
+    return ok && rc == Z_STREAM_END && total == e.usize && crc == e.crc;
 }
 
 const char *const kCartExt = " nes fds unf unif sfc smc swc fig n64 z64 v64 gb gbc gba nds sms gg md gen smd 32x bin a26 pce ";
@@ -421,9 +442,14 @@ Identification identify(const std::string &path, const std::string &name, bool h
         for (auto &e : es) if (in_list(kCartExt, extension(e.name))) roms.push_back(e);
         if (roms.size() == 1) {
             Bytes data;
-            if (!zip_extract(s, roms[0], data)) { r.error = "damaged_archive"; return r; }
-            MemSource m(std::move(data));
-            raw(m, extension(roms[0].name), hash, r);
+            // Every header lies in the first 16 MiB. Formats whose checksum skips
+            // a header are smaller than that, larger ones use the one in the archive.
+            constexpr size_t kHead = 16u << 20;
+            if (!zip_head(s, roms[0], kHead, data)) { r.error = "damaged_archive"; return r; }
+            bool whole = roms[0].usize <= kHead;
+            MemSource m(std::move(data), roms[0].usize);
+            raw(m, extension(roms[0].name), hash && whole, r);
+            if (hash && !whole && r.platform != Platform::Unknown) r.crc32 = roms[0].crc;
             r.inner_name = basename(roms[0].name);
             return r;
         }

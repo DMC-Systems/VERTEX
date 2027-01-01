@@ -22,7 +22,7 @@ VPATH  := $(sort $(dir $(SRC))) $(ROOT)/third_party/qrcodegen
 
 LIBS   := -L$(UL)/libs/uCommon/lib -L$(UL)/libs/libnx-ext/libnx-ext/lib -L$(UL)/libs/libnx-ext/libnx-ipcext/lib -L$(PORTLIBS)/lib -L$(LIBNX)/lib \
           -luCommon -lnx-ipcext -lnx-ext -lcurl -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lz -lnx
-LDF    := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,--gc-sections -Wl,-wrap,libappletLaunch -Wl,-wrap,libappletStart -Wl,-wrap,__syscall_thread_create -Wl,-Map,$(OUT)/shell.map
+LDF    := -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,--gc-sections -Wl,-wrap,libappletLaunch -Wl,-wrap,libappletStart -Wl,-wrap,__syscall_thread_create -Wl,-wrap,abort -Wl,-Map,$(OUT)/shell.map
 
 all: $(OUT)/shell.nso $(OUT)/shell.npdm
 $(OUT)/shell.nso: $(OUT)/shell.elf

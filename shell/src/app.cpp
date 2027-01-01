@@ -193,6 +193,7 @@ void App::cover_worker() {
             g = cover_todo_.back(); cover_todo_.pop_back();
             if (!settings_.online_metadata || g.region_name.empty() || !*info(g.platform).thumbnails || !cover_tried_.insert(g.id).second) continue;
         }
+        try {
         std::string name = g.region_name, sys = info(g.platform).thumbnails, url = "https://raw.githubusercontent.com/libretro-thumbnails/", png;
         for (auto &c : name) if (std::string_view("&*/:`<>?\\|\"").find(c) != std::string_view::npos) c = '_';
         for (auto &c : sys) if (c == ' ') c = '_';
@@ -206,6 +207,7 @@ void App::cover_worker() {
         if (!cur || !cur->cover.empty()) continue;
         cur->cover = g.id + ".png";
         if (write_file_atomic(paths_.covers() + "/" + cur->cover, png)) { lib_.upsert(*cur); std::lock_guard l(box_m_); fresh_covers_.push_back("file:" + paths_.covers() + "/" + cur->cover); }
+        } catch (const std::exception &) {}     // no cover is better than no menu
     }
 }
 
@@ -443,7 +445,10 @@ void App::run_checker(std::function<void()> work) {
     work();
 #else
     if (checker_.joinable()) checker_.join();
-    checker_ = std::thread(std::move(work));
+    checker_ = std::thread([this, work = std::move(work)] {
+        try { work(); }
+        catch (const std::exception &) { { std::lock_guard l(box_m_); upd_error_ = "out_of_memory"; } upd_ = Upd::Failed; sys_.keep_awake(false); }
+    });
 #endif
 }
 
@@ -525,6 +530,7 @@ std::string App::update_error(const std::string &c) const {
     if (c == "damaged_package" || c == "not_a_package") return L("Das Paket ist beschädigt. Es wurde nichts verändert.", "The package is damaged. Nothing was changed.");
     if (c == "foreign_file") return L("Das Paket enthält Dateien, die nicht zu VERTEX gehören, und wurde abgelehnt.", "The package holds files that do not belong to VERTEX and was refused.");
     if (c == "wrong_base") return L("Dieses kleine Update passt nicht zu deiner Version. Nimm das vollständige Paket.", "This small update does not fit your version. Use the full package.");
+    if (c == "out_of_memory") return L("Der Arbeitsspeicher hat nicht gereicht. Starte VERTEX neu und versuche es noch einmal.", "There was not enough memory. Restart VERTEX and try again.");
     if (c == "older_version") return L("Das Paket ist älter als die installierte Version.", "The package is older than the installed version.");
     if (c == "already_installed") return L("Diese Version ist schon vollständig installiert.", "This version is already completely installed.");
     return L("Die Dateien konnten nicht auf die SD-Karte geschrieben werden.", "The files could not be written to the SD card.");

@@ -1,4 +1,3 @@
-- Zwölf neue Systeme: N64, DS, 3DS, GameCube, Wii, Wii U, PSP, PS2, Saturn, Dreamcast, Arcade und Neo Geo. 3DS, GameCube, Wii, Wii U, PS2 und Saturn sind experimentell.
-- Start-Sound und Hintergrundmusik im Menü, in Spielen ist sie still
-- Updates direkt auf der Konsole: vom PC übers Heimnetz oder von GitHub
-- BIOS-Dateien werden erkannt und an die richtige Stelle gelegt
+- Große Spiele in ZIP-Dateien (DS, N64) brauchen beim Hochladen viel weniger Arbeitsspeicher. Das war wahrscheinlich der Grund für die Abstürze mit Fehler 2345-0008.
+- ZIP-Dateien mit Spielen über 64 MB werden angenommen
+- Geht beim Hochladen der Speicher aus, läuft das Menü weiter

@@ -10,7 +10,10 @@
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
+#include <exception>
+#include <malloc.h>
 
 namespace { constexpr char kRoot[] = "sdmc:/vertex", kRomfs[] = "sdmc:/vertex/bin/shell/romfs.bin"; }
 
@@ -60,6 +63,22 @@ void __appExit() {
 int __real___syscall_thread_create(struct __pthread_t **t, void *(*f)(void *), void *arg, void *stack, size_t size);
 int __wrap___syscall_thread_create(struct __pthread_t **t, void *(*f)(void *), void *arg, void *stack, size_t size) {
     return __real___syscall_thread_create(t, f, arg, stack, stack || size ? size : 512 * 1024);
+}
+
+// The standard library ends here after an exception nobody caught. Its own way
+// out closes the window while another thread still draws, which hides the cause
+// behind error 2345-0008. Write down what happened and stop on the spot instead.
+void __wrap_abort() {
+    static std::atomic_flag once = ATOMIC_FLAG_INIT;
+    if (!once.test_and_set()) {
+        static char b[512];
+        const char *what = "abort";
+        if (auto e = std::current_exception()) { try { std::rethrow_exception(e); } catch (const std::exception &x) { what = x.what(); } catch (...) { what = "unknown exception"; } }
+        auto m = mallinfo();
+        int n = snprintf(b, sizeof b, "%s\nVERTEX %s, heap %zu, taken %zu, in use %zu\n", what, VERTEX_VERSION, __nx_heap_size, size_t(m.arena), size_t(m.uordblks));
+        if (FILE *f = fopen("sdmc:/vertex/state/shell_error.txt", "wb")) { fwrite(b, 1, size_t(n), f); fclose(f); }
+    }
+    diagAbortWithResult(MAKERESULT(349, 2));
 }
 
 }
