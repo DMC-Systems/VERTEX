@@ -27,6 +27,9 @@ struct SystemInfo { std::string firmware, atmosphere, nickname, region, timezone
 
 struct Storage { uint64_t sd_free = 0, sd_total = 0, user_free = 0, user_total = 0; };
 
+// A screenshot or video of the Horizon album.
+struct Capture { std::string id; bool video = false; uint64_t title_id = 0, size = 0; std::string time /* YYYYMMDDhhmmss */, title, path /* own files only */; };
+
 enum class Event { Home, GamesChanged, LaunchFailed, GameCardError, SdRemoved, Resumed };
 enum class Power { Sleep = 1, Reboot = 2, Shutdown = 3, StockHomeMenu = 4 };
 enum class External { NetConnect, AddUser, UserPage, Album, ButtonMapping, MiiEdit };
@@ -43,6 +46,10 @@ public:
     virtual std::vector<Game> native_games(const std::function<void(int, int)> &progress) = 0;
     virtual bool native_icon(uint64_t title_id, std::string &bytes) = 0;
     virtual bool native_stats(uint64_t title_id, const std::string &user, PlayStats &out) = 0;
+    // Called from the shell and from the artwork thread.
+    virtual std::vector<Capture> captures() { return {}; }
+    virtual bool capture_image(const std::string &, bool /*full*/, std::string &) { return false; }   // JPEG or PNG
+    virtual bool delete_capture(const std::string &) { return false; }
     virtual uint64_t suspended() = 0;                      // title id, 0 when nothing is paused
     virtual Status status() = 0;
     virtual SystemInfo info() = 0;

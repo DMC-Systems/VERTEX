@@ -75,6 +75,7 @@ void SwitchSystem::init() {
     lbl_ = R_SUCCEEDED(lblInitialize());
     audctl_ = R_SUCCEEDED(audctlInitialize());
     ts_ = R_SUCCEEDED(tsInitialize());
+    caps_ = R_SUCCEEDED(capsaInitialize());
     pdm_ = R_SUCCEEDED(pdmqryInitialize());
     curl_global_init(CURL_GLOBAL_DEFAULT);
     if (R_SUCCEEDED(audoutInitialize()) && R_SUCCEEDED(audoutStartAudioOut())) {
@@ -171,13 +172,76 @@ std::vector<Game> SwitchSystem::native_games(const std::function<void(int, int)>
             }
         }
         NsApplicationContentMetaStatus meta[64]; s32 n = 0;
+        bool on_nand = false, elsewhere = false;   // where the base game lies; updates may be anywhere
         for (s32 off = 0; R_SUCCEEDED(nsListApplicationContentMetaStatus(ids[i], off, meta, 64, &n)) && n > 0; off += n) {
-            for (s32 k = 0; k < n; k++) g.dlc_count += meta[k].meta_type == NcmContentMetaType_AddOnContent;
+            for (s32 k = 0; k < n; k++) {
+                g.dlc_count += meta[k].meta_type == NcmContentMetaType_AddOnContent;
+                if (meta[k].meta_type != NcmContentMetaType_Application) continue;
+                (meta[k].storageID == NcmStorageId_BuiltInUser ? on_nand : elsewhere) = true;
+            }
             if (n < 64) break;
         }
+        g.internal = on_nand && !elsewhere;
         out.push_back(std::move(g));
     }
     return out;
+}
+
+// ---- album -------------------------------------------------------------
+
+namespace {
+static_assert(sizeof(CapsAlbumFileId) == 24);
+std::string capture_id(const CapsAlbumFileId &f) { auto *p = reinterpret_cast<const uint8_t *>(&f); std::string r; char b[3]; for (size_t i = 0; i < sizeof f; i++) { snprintf(b, sizeof b, "%02x", p[i]); r += b; } return r; }
+bool parse(const std::string &s, CapsAlbumFileId &f) {
+    if (s.size() != 2 * sizeof f) return false;
+    auto *p = reinterpret_cast<uint8_t *>(&f);
+    for (size_t i = 0; i < sizeof f; i++) p[i] = uint8_t(strtoul(s.substr(2 * i, 2).c_str(), nullptr, 16));
+    return true;
+}
+}
+
+std::vector<Capture> SwitchSystem::captures() {
+    std::vector<Capture> r;
+    if (!caps_) return r;
+    std::lock_guard l(caps_m_);
+    for (auto st : {CapsAlbumStorage_Sd, CapsAlbumStorage_Nand}) {
+        constexpr u8 kinds = CapsAlbumFileContentsFlag_ScreenShot | CapsAlbumFileContentsFlag_Movie;
+        bool mounted = false; u64 n = 0, got = 0;
+        if (R_FAILED(capsaIsAlbumMounted(st, &mounted)) || !mounted || R_FAILED(capsaGetAlbumFileCountEx0(st, kinds, &n)) || !n) continue;
+        std::vector<CapsAlbumEntry> e(std::min<u64>(n, 10000));
+        if (R_FAILED(capsaGetAlbumFileListEx0(st, kinds, &got, e.data(), e.size()))) continue;
+        for (u64 i = 0; i < std::min<u64>(got, e.size()); i++) {
+            auto &f = e[i].file_id; auto &d = f.datetime;
+            Capture c; c.id = capture_id(f); c.title_id = f.application_id; c.size = e[i].size;
+            c.video = f.content == CapsAlbumFileContents_Movie || f.content == CapsAlbumFileContents_ExtraMovie;
+            char t[40]; snprintf(t, sizeof t, "%04u%02u%02u%02u%02u%02u", d.year, d.month, d.day, d.hour, d.minute, d.second);
+            c.time = t;
+            r.push_back(std::move(c));
+        }
+    }
+    return r;
+}
+
+bool SwitchSystem::capture_image(const std::string &id, bool full, std::string &out) {
+    CapsAlbumFileId f; u64 size = 0, n = 0;
+    if (!caps_ || !parse(id, f)) return false;
+    std::lock_guard l(caps_m_);
+    if (full) {
+        if (f.content != CapsAlbumFileContents_ScreenShot || R_FAILED(capsaGetAlbumFileSize(&f, &size)) || !size || size > (8u << 20)) return false;
+        out.resize(size);
+        if (R_FAILED(capsaLoadAlbumFile(&f, &n, out.data(), out.size()))) return false;
+    } else {
+        out.resize(0x10000);
+        if (R_FAILED(capsaLoadAlbumFileThumbnail(&f, &n, out.data(), out.size()))) return false;
+    }
+    out.resize(std::min<u64>(n, out.size()));
+    return n > 0;
+}
+
+bool SwitchSystem::delete_capture(const std::string &id) {
+    CapsAlbumFileId f;
+    std::lock_guard l(caps_m_);
+    return caps_ && parse(id, f) && R_SUCCEEDED(capsaDeleteAlbumFile(&f));
 }
 
 bool SwitchSystem::native_icon(uint64_t id, std::string &out) {

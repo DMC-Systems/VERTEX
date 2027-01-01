@@ -7,7 +7,7 @@ namespace vertex {
 
 void Ui::begin(const Input &in, float dt) {
     prev_ = in_; in_ = in; dt_ = dt;
-    items_.clear();
+    items_.clear(); fallback_ = 0;
     moved_ = false; tap_ = false;
     if (in_.touch && !prev_.touch) { sx_ = in_.tx; sy_ = in_.ty; dragging_ = false; touch_mode_ = true; }
     if (in_.touch && std::hypot(in_.tx - sx_, in_.ty - sy_) > 24) dragging_ = true;
@@ -40,7 +40,7 @@ void Ui::end() {
     if (cur == items_.end()) {
         // The focused widget disappeared: take the first one, but give a new
         // screen one frame to declare its own default.
-        if (!items_.empty() && !force_ && ++missing_ >= 2) { focus_[top_] = items_.front().id; missing_ = 0; }
+        if (!items_.empty() && !force_ && ++missing_ >= 2) { focus_[top_] = std::any_of(items_.begin(), items_.end(), [&](auto &e) { return e.id == fallback_; }) ? fallback_ : items_.front().id; missing_ = 0; }
         force_ = false;
         return;
     }

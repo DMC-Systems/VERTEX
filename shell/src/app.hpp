@@ -22,7 +22,7 @@
 
 namespace vertex {
 
-enum class Screen { Boot, Login, Profiles, Home, Library, Details, Store, Apps, Settings };
+enum class Screen { Boot, Login, Profiles, Home, Library, Details, Album, Store, Apps, Settings };
 enum class StorePage { Install, Downloads, Updates, Homebrew, AddOns, Manage, Count };
 enum class SettingsPage { General, Users, Personal, Network, Controllers, Display, Audio, Storage, Games, Count };
 
@@ -55,6 +55,8 @@ public:
     void test_store(StorePage p, bool server);
     void test_settings(SettingsPage p) { settings_page_ = p; go(Screen::Settings); }
     void test_control_center() { open_cc_ = true; }
+    void test_capture(int i) { capture_ = i; }
+    size_t test_album() const { return album_.size(); }
     void test_power() { power_menu(); }
     void test_keyboard() { keyboard("Suche", "zel", [](const std::string &) {}); }
     void test_user(const std::string &id) { select_user(id); }
@@ -70,7 +72,7 @@ private:
 
     // start-up
     void load();
-    void refresh_native();
+    void set_native();                     // applies the filter for internal games
     void refresh_stats();
     void requery();
     void cover_worker();
@@ -105,6 +107,11 @@ private:
     void draw_details();
     void draw_store();
     void draw_store_install(Rect r);
+    void draw_album();
+    void draw_capture();
+    void load_album();
+    std::string capture_time(const Capture &c) const;
+    std::string hidden_hint() const;
     void draw_apps();
     void draw_settings();
     void draw_control_center();
@@ -179,7 +186,9 @@ private:
     Status st_; Storage storage_; SystemInfo info_; std::vector<Controller> pads_;
     double next_status_ = 0, next_slow_ = 0;
     uint64_t seen_rev_ = 0;
-    std::vector<Game> recent_, games_;
+    std::vector<Game> recent_, games_, native_all_;
+    std::vector<Capture> captures_, album_;     // everything, and what the filter shows
+    int album_filter_ = 0, capture_ = -1;       // capture_: shown full screen
     std::string hero_id_, game_id_, search_;
     int vendor_ = 0;
     SortBy sort_ = SortBy::Recent;

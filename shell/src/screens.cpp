@@ -257,38 +257,48 @@ void App::rows(std::string_view id, Rect area, std::vector<Row> &v) {
 // ---- top bar -----------------------------------------------------------
 
 void App::top_bar(int tab) {
-    logo(kLeftX + 118, 76, 246);
+    logo(kLeftX + 96, 76, 196);
     struct T { const char *id, *de, *en; uint32_t ic; Screen s; };
-    static const T tabs[] = {{"t-home", "Home", "Home", icon::house_, Screen::Home}, {"t-games", "Spiele", "Games", icon::gamepad_2_, Screen::Library}, {"t-store", "Store", "Store", icon::store_, Screen::Store},
-                             {"t-apps", "Apps", "Apps", icon::layout_grid_, Screen::Apps}, {"t-set", "Einstellungen", "Settings", icon::settings_, Screen::Settings}};
-    float x = 412;
-    for (int i = 0; i < 5; i++) {
+    static const T tabs[] = {{"t-home", "Home", "Home", icon::house_, Screen::Home}, {"t-games", "Spiele", "Games", icon::gamepad_2_, Screen::Library}, {"t-album", "Album", "Album", icon::image_, Screen::Album},
+                             {"t-store", "Store", "Store", icon::store_, Screen::Store}, {"t-apps", "Apps", "Apps", icon::layout_grid_, Screen::Apps}, {"t-set", "Einstellungen", "Settings", icon::settings_, Screen::Settings}};
+    constexpr int n = int(std::size(tabs));
+    float x = 318;
+    for (int i = 0; i < n; i++) {
         auto &t = tabs[i];
         auto *label = L(t.de, t.en);
-        float w = g_.measure(S, 27, label) + 92;
+        float w = g_.measure(S, 25, label) + 76;
         Rect r{x, 44, w, 64};
         auto it = ui_.item(hash_id(t.id), r);
         float s = ui_.anim(hash_id(t.id) + 7, i == tab ? 1.f : 0.f);
         if (s > .01f) { g_.fill(r, 17, accent().mix({0, 0, 0, 1}, .22f).alpha(s), accent().mix({0, 0, 0, 1}, .55f).alpha(s)); g_.border(r, 17, 2, light(.9f * s), accent(s)); g_.glow(r, 17, 24, accent(.38f * s)); }
         focus_frame(r, 17, it.t, it.press);
         auto c = i == tab ? kText : kDim.mix(kText, it.t);
-        g_.icon(t.ic, x + 38, r.cy(), 31, c);
-        g_.text(S, 27, x + 66, r.cy() + 9.6f, label, c);
+        g_.icon(t.ic, x + 32, r.cy(), 29, c);
+        g_.text(S, 25, x + 56, r.cy() + 9.f, label, c);
         if (it.clicked && i != tab) { snd(1); go(t.s); }
-        x += w + 12;
+        x += w + 6;
     }
-    if (ui_.pressed(kL)) { snd(0); go(tabs[(tab + 4) % 5].s); }
-    if (ui_.pressed(kR)) { snd(0); go(tabs[(tab + 1) % 5].s); }
-    // status, right aligned
-    float r = kRightX;
+    if (ui_.pressed(kL)) { snd(0); go(tabs[(tab + n - 1) % n].s); }
+    if (ui_.pressed(kR)) { snd(0); go(tabs[(tab + 1) % n].s); }
+    // profile and quick menu (power, brightness, flight mode), right aligned
+    {
+        Rect r{kRightX - 64, 44, 64, 64};
+        auto it = ui_.item(hash_id("t-user"), r);
+        avatar(user_, r.cx(), r.cy(), 29, 17);
+        focus_frame(r, 19, it.t, it.press);
+        if (it.clicked) { snd(1); go(Screen::Profiles); }
+    }
+    if (icon_button("t-cc", {kRightX - 64 - 76, 44, 64, 64}, icon::sliders_horizontal_)) open_cc_ = true;
+    // status
+    float r = kRightX - 64 - 76 - 24;
     auto bat = std::to_string(st_.battery) + " %";
-    r -= g_.text(S, 26, r, 85, bat, st_.battery < 15 && !st_.charging ? kBad : kText, Align::Right) + 34;
-    g_.icon(st_.charging ? icon::battery_charging_ : st_.battery > 75 ? icon::battery_full_ : st_.battery > 30 ? icon::battery_medium_ : icon::battery_low_, r, 76, 38, st_.battery < 15 && !st_.charging ? kBad : kText);
-    r -= 58;
-    g_.icon(!st_.wireless_enabled ? icon::plane_ : st_.online ? st_.wired ? icon::globe_ : icon::wifi_ : icon::wifi_off_, r, 75, 33, st_.online ? kText : kFaint);
-    r -= 40;
-    r -= g_.text(S, 27, r, 85, clock(), kText, Align::Right) + 30;
-    if (web_ && web_->running()) { g_.icon(web_->busy() ? icon::download_ : icon::globe_, r, 75, 30, kGood); r -= 50; }
+    r -= g_.text(S, 25, r, 85, bat, st_.battery < 15 && !st_.charging ? kBad : kText, Align::Right) + 30;
+    g_.icon(st_.charging ? icon::battery_charging_ : st_.battery > 75 ? icon::battery_full_ : st_.battery > 30 ? icon::battery_medium_ : icon::battery_low_, r, 76, 36, st_.battery < 15 && !st_.charging ? kBad : kText);
+    r -= 50;
+    g_.icon(!st_.wireless_enabled ? icon::plane_ : st_.online ? st_.wired ? icon::globe_ : icon::wifi_ : icon::wifi_off_, r, 75, 31, st_.online ? kText : kFaint);
+    r -= 34;
+    r -= g_.text(S, 26, r, 85, clock(), kText, Align::Right) + 26;
+    if (web_ && web_->running()) g_.icon(web_->busy() ? icon::download_ : icon::globe_, r, 75, 28, kGood);
     if (ui_.pressed(kPlus)) open_cc_ = true;
 }
 
@@ -430,33 +440,16 @@ void App::draw_profiles() {
 
 void App::draw_home() {
     top_bar(0);
-    // icon rail
-    struct R { const char *id; uint32_t ic; std::function<void()> act; };
-    const R rail[] = {{"r-home", icon::house_, [] {}}, {"r-all", icon::gamepad_2_, [this] { vendor_ = 0; go(Screen::Library); }}, {"r-fav", icon::star_, [this] { vendor_ = 1; go(Screen::Library); }},
-                      {"r-install", icon::download_, [this] { store_page_ = StorePage::Install; go(Screen::Store); }}, {"r-user", icon::user_, [this] { go(Screen::Profiles); }}, {"r-cc", icon::sliders_horizontal_, [this] { open_cc_ = true; }}, {"r-power", icon::power_, [this] { power_menu(); }}};
-    float y = 166;
-    for (auto &r : rail) {
-        Rect b{58, y, 76, 76};
-        auto it = ui_.item(hash_id(r.id), b);
-        bool on = r.ic == icon::house_;
-        if (on) { g_.fill(b, 20, accent().mix({0, 0, 0, 1}, .18f), accent().mix({0, 0, 0, 1}, .52f)); g_.glow(b, 20, 20, accent(.35f)); }
-        g_.fill(b, 20, accent(.22f * it.t));
-        focus_frame(b, 20, it.t, it.press);
-        g_.icon(r.ic, b.cx(), b.cy(), 38, on ? kText : kDim.mix(kText, it.t));
-        if (it.clicked) { snd(1); r.act(); return; }
-        y += 112;
-    }
-    g_.fill({160, 166, 2, 830}, 1, light(.06f), light(.30f));
-
-    Rect hero{194, 158, 1630, 566};
+    Rect hero{kLeftX, 158, kRightX - kLeftX, 566};
     if (recent_.empty()) {
         panel(hero, 32);
         g_.inner_glow(hero, 32, 120, accent(.22f));
-        g_.text(B, 58, 270, 330, L("Deine Bibliothek ist noch leer", "Your library is still empty"), kText);
+        g_.text(B, 58, 180, 330, L("Deine Bibliothek ist noch leer", "Your library is still empty"), kText);
         float ty = 392;
-        for (auto &l : g_.wrap(M, 29, L("Lade Spiele im Browser von deinem PC auf die Konsole. VERTEX erkennt das System automatisch und legt alles richtig ab.", "Send games from your PC to the console with a browser. VERTEX recognises the system and files everything correctly."), 900, 3)) { g_.text(M, 29, 270, ty, l, kDim); ty += 42; }
+        for (auto &l : g_.wrap(M, 29, L("Lade Spiele im Browser von deinem PC auf die Konsole. VERTEX erkennt das System automatisch und legt alles richtig ab.", "Send games from your PC to the console with a browser. VERTEX recognises the system and files everything correctly."), 900, 3)) { g_.text(M, 29, 180, ty, l, kDim); ty += 42; }
         ui_.default_focus(hash_id("h-play"));
-        if (button("h-play", {270, 560, 420, 86}, L("Spiele installieren", "Install games"), icon::download_, true)) { store_page_ = StorePage::Install; go(Screen::Store); return; }
+        if (button("h-play", {180, 560, 420, 86}, L("Spiele installieren", "Install games"), icon::download_, true)) { store_page_ = StorePage::Install; go(Screen::Store); return; }
+        if (auto t = hidden_hint(); !t.empty()) g_.text(M, 24, 180, 694, t, kFaint);
         g_.icon(icon::gamepad_2_, 1500, 440, 260, accent(.55f));
         hint_bar({{"L/R", L("Bereich", "Section")}, {"+", L("Schnellmenü", "Quick menu")}, {"A", L("Auswählen", "Select")}});
         return;
@@ -477,9 +470,9 @@ void App::draw_home() {
     float ty = 300;
     auto lines = g_.wrap(B, 70, g.title, 940, 2);
     if (lines.size() == 1) ty = 350;
-    for (auto &l : lines) { g_.text(B, 70, 266, ty, l, kText); ty += 82; }
+    for (auto &l : lines) { g_.text(B, 70, 180, ty, l, kText); ty += 82; }
     ty -= 26;
-    float cx = 266;
+    float cx = 180;
     chip(cx, ty - 24, info(g.platform).short_name, light());
     cx += g_.measure(S, 21, info(g.platform).short_name) + 46;
     std::string meta = suspended_ && g.title_id == suspended_ ? L("Läuft im Hintergrund", "Running in the background") : "";
@@ -490,11 +483,11 @@ void App::draw_home() {
     ui_.default_focus(hash_id("h-play"));
     bool running = suspended_ && g.title_id == suspended_;
     auto gid = g.id;
-    if (button("h-play", {266, 588, 290, 86}, running ? L("Fortsetzen", "Resume") : L("Spielen", "Play"), 0, true, false, true)) { play(gid); return; }
-    if (button("h-info", {584, 588, 240, 86}, "Details", icon::info_)) { open_details(gid); return; }
+    if (button("h-play", {180, 588, 290, 86}, running ? L("Fortsetzen", "Resume") : L("Spielen", "Play"), 0, true, false, true)) { play(gid); return; }
+    if (button("h-info", {498, 588, 240, 86}, "Details", icon::info_)) { open_details(gid); return; }
 
-    g_.text(S, 31, 194, 786, L("Zuletzt gespielt", "Recently played"), kText);
-    float tw = (1630 - 4 * 26) / 5.f, x = 194;
+    g_.text(S, 31, kLeftX, 786, L("Zuletzt gespielt", "Recently played"), kText);
+    float tw = (kRightX - kLeftX - 4 * 26) / 5.f, x = kLeftX;
     for (size_t i = 0; i < n; i++) {
         auto id = "tile" + std::to_string(i);
         Rect r{x, 810, tw, 180};
@@ -507,7 +500,7 @@ void App::draw_home() {
         if (it.clicked) { snd(1); auto t = recent_[i].id; if (ui_.using_touch()) open_details(t); else play(t); return; }
         x += tw + 26;
     }
-    Rect more{194 + 4 * (tw + 26), 810, tw, 180};
+    Rect more{kLeftX + 4 * (tw + 26), 810, tw, 180};
     auto it = ui_.item(hash_id("more"), more);
     g_.fill(more, 22, accent().mix({0, 0, 0, 1}, .55f).alpha(.75f), accent().mix({0, 0, 0, 1}, .80f).alpha(.75f));
     g_.border(more, 22, 1.8f, light(.45f), accent(.35f));
@@ -562,6 +555,7 @@ void App::draw_library() {
         if (!search_.empty()) empty_state(view, icon::search_, L("Nichts gefunden", "Nothing found"), std::string(L("Kein Spiel passt zu „", "No game matches “")) + search_ + (de_ ? "“." : "”."));
         else if (vendor_ == 1) empty_state(view, icon::star_, L("Noch keine Favoriten", "No favourites yet"), L("Drücke in der Bibliothek X oder auf der Spielseite den Stern.", "Press X in the library or the star on a game page."));
         else empty_state(view, icon::gamepad_2_, L("Noch keine Spiele", "No games yet"), L("Unter Store, Spiele installieren lädst du Spiele vom PC auf die Konsole.", "Use Store, Install games to send games from your PC to the console."));
+        if (auto t = hidden_hint(); !t.empty() && search_.empty() && (vendor_ == 0 || vendor_ == 2)) g_.text(M, 24, view.cx(), 800, t + L(". Einblenden: Einstellungen, Spiele & Emulatoren", ". Show them: Settings, Games & emulators"), kFaint, Align::Center);
         hint_bar({{"L/R", L("Bereich", "Section")}, {"ZL/ZR", L("System", "System")}, {"B", L("Zurück", "Back")}});
         return;
     }
@@ -728,7 +722,7 @@ void App::draw_store_install(Rect r) {
 }
 
 void App::draw_store() {
-    top_bar(2);
+    top_bar(3);
     Rect side{kLeftX, 150, 440, 850}, main{kLeftX + 472, 150, 1256, 850};
     panel(side, 30);
     g_.inner_glow(side, 30, 60, accent(.16f));
@@ -788,13 +782,132 @@ void App::draw_store() {
 
 // ---- apps --------------------------------------------------------------
 
+// Screenshots and videos of Horizon together with the ones VERTEX and the
+// emulators store in /vertex/screenshots.
+void App::draw_album() {
+    top_bar(2);
+    bool open = capture_ >= 0;
+    struct F { const char *de, *en; uint32_t ic; };
+    static const F fs[] = {{"Alle", "All", icon::layout_grid_}, {"Bilder", "Pictures", icon::image_}, {"Videos", "Videos", icon::video_}};
+    float x = kLeftX;
+    auto filter = [this](int f) { album_filter_ = f; load_album(); };
+    for (int i = 0; i < 3; i++) {
+        float w = g_.measure(S, 25, L(fs[i].de, fs[i].en)) + 96;
+        Rect r{x, 148, w, 64};
+        auto id = "af" + std::to_string(i);
+        auto it = ui_.item(hash_id(id), r);
+        panel(r, 17, .8f);
+        float s = ui_.anim(hash_id(id) + 7, album_filter_ == i ? 1.f : 0.f);
+        if (s > .01f) { g_.fill(r, 17, accent().mix({0, 0, 0, 1}, .22f).alpha(s), accent().mix({0, 0, 0, 1}, .55f).alpha(s)); g_.border(r, 17, 2, light(.9f * s), accent(s)); }
+        focus_frame(r, 17, it.t, it.press);
+        g_.icon(fs[i].ic, x + 38, r.cy(), 28, kText); g_.text(S, 25, x + 64, r.cy() + 9, L(fs[i].de, fs[i].en), kText);
+        if (it.clicked) { snd(1); filter(i); }
+        x += w + 14;
+    }
+    if (ui_.pressed(kZL)) { snd(0); filter((album_filter_ + 2) % 3); }
+    if (ui_.pressed(kZR)) { snd(0); filter((album_filter_ + 1) % 3); }
+    if (ui_.pressed(kB)) { snd(2); go(Screen::Home); return; }
+    Rect view{kLeftX, 240, 1728, 762};
+    if (album_.empty()) {
+        empty_state(view, album_filter_ == 2 ? icon::video_ : icon::image_, album_filter_ == 2 ? L("Noch keine Videos", "No videos yet") : L("Noch keine Aufnahmen", "No captures yet"),
+                    L("Die Aufnahmetaste speichert im Spiel ein Bild. Gedrückt gehalten sichert sie in vielen Switch-Spielen die letzten 30 Sekunden als Video.", "The capture button saves a picture while you play. Held down, it keeps the last 30 seconds as a video in many Switch games."));
+        hint_bar({{"L/R", L("Bereich", "Section")}, {"ZL/ZR", L("Ansicht", "View")}, {"B", L("Zurück", "Back")}});
+        return;
+    }
+    constexpr int kCols = 4;
+    constexpr float kGap = 28;
+    float cw = (view.w - kGap * (kCols - 1)) / kCols, ch = cw * 9 / 16, row = ch + 100;
+    int focus = -1;
+    for (size_t i = 0; i < album_.size(); i++) if (ui_.is_focused(hash_id("p" + album_[i].id))) focus = int(i);
+    ui_.default_focus(hash_id("p" + album_[0].id));
+    float content = float((album_.size() + kCols - 1) / kCols) * row;
+    int at = open ? capture_ : focus >= 0 ? focus : 0;
+    float sc = ui_.scroll_to(hash_id("album" + std::to_string(album_filter_)), view, float(at / kCols) * row, row, content, 14);
+    g_.push_clip({view.x - 40, view.y - 14, view.w + 80, view.h + 14});
+    int clicked = -1;
+    for (size_t i = 0; i < album_.size(); i++) {
+        auto &c = album_[i];
+        Rect r{view.x + float(i % kCols) * (cw + kGap), view.y + 4 + float(i / kCols) * row - sc, cw, ch};
+        auto it = ui_.item(hash_id("p" + c.id), {r.x, r.y, r.w, r.h + 76}, true);
+        if (it.clicked) clicked = int(i);
+        if (r.y > view.b() + 40 || r.b() + 80 < view.y - 40) continue;
+        Rect f = r.grow(6 * it.t - 6 * it.press);
+        g_.fill(f, 20, kPanelTop, kPanelBottom);
+        auto &art = tex_.get("thumb:" + c.id);
+        if (art.ready) g_.image(art.tex, f, 20, art.fade);
+        else g_.icon(art.failed ? icon::circle_alert_ : c.video ? icon::video_ : icon::image_, f.cx(), f.cy(), 54, kFaint);
+        g_.border(f, 20, 1.6f, {1, 1, 1, .18f}, {1, 1, 1, .07f});
+        if (c.video) { g_.circle(f.cx(), f.cy(), 38, {0, 0, 0, .62f}); g_.icon(icon::play_, f.cx() + 3, f.cy(), 38, kText); }
+        focus_frame(f, 20, it.t);
+        g_.text_in(S, 24, {r.x + 4, r.b() + 10, r.w - 8, 34}, c.title.empty() ? L("Andere Software", "Other software") : c.title, kDim.mix(kText, it.t));
+        g_.text_in(M, 21, {r.x + 4, r.b() + 42, r.w - 8, 30}, capture_time(c), kFaint);
+    }
+    g_.pop_clip();
+    if (content > view.h) { float k = view.h / content; g_.fill({view.r() + 26, view.y + sc * k, 5, std::max(40.f, view.h * k)}, 2.5f, light(.45f)); }
+    g_.text(M, 24, kLeftX, 1044, std::to_string(album_.size()) + (de_ ? album_.size() == 1 ? " Aufnahme" : " Aufnahmen" : album_.size() == 1 ? " capture" : " captures"), kFaint);
+    hint_bar({{"L/R", L("Bereich", "Section")}, {"ZL/ZR", L("Ansicht", "View")}, {"B", L("Zurück", "Back")}, {"A", L("Ansehen", "View")}});
+    if (clicked >= 0) { snd(1); capture_ = clicked; ui_.snap(hash_id("capture"), 0); ui_.clear_focus(5); }
+}
+
+// One capture, full screen. Left and right page through the album.
+void App::draw_capture() {
+    if (capture_ >= int(album_.size())) { capture_ = -1; return; }
+    ui_.set_layer(5);
+    float t = ui_.anim(hash_id("capture"), 1, 14);
+    auto c = album_[size_t(capture_)];
+    auto page = [&](int d) { int n = capture_ + d; if (n >= 0 && n < int(album_.size())) { capture_ = n; snd(0); } };
+    auto close = [&] { snd(2); ui_.set_layer(0); ui_.focus(hash_id("p" + c.id)); capture_ = -1; };
+    auto remove = [this, c] {
+        ask({c.video ? L("Video löschen?", "Delete video?") : L("Bild löschen?", "Delete picture?"), capture_time(c) + "\n" + L("Die Aufnahme wird endgültig gelöscht.", "The capture is deleted for good."),
+             {{L("Löschen", "Delete"), [this, c] {
+                   bool ok = c.path.empty() ? sys_.delete_capture(c.id) : remove_tree(c.path);
+                   if (ok) load_album();
+                   toast(ok ? L("Aufnahme gelöscht", "Capture deleted") : L("Löschen fehlgeschlagen", "Could not delete"), ok ? icon::trash_2_ : icon::circle_alert_);
+               }, icon::trash_2_, true}, {L("Behalten", "Keep"), nullptr, 0, false}}, icon::trash_2_});
+    };
+    g_.set_opacity(t);
+    g_.fill({0, 0, kW, kH}, 0, {.010f, .006f, .024f, 1});
+    Rect v{120, 24, 1680, 945};
+    auto &small = tex_.get("thumb:" + c.id);
+    const Art *art = c.video ? &small : &tex_.get("capture:" + c.id);
+    if (small.ready && (c.video || !(art->ready && art->fade >= 1))) g_.image_contain(small.tex, v, 1);
+    if (!c.video && art->ready) g_.image_contain(art->tex, v, art->fade);
+    if (art->failed && !small.ready) empty_state(v, icon::circle_alert_, L("Aufnahme nicht lesbar", "Capture not readable"), "");
+    bool go_play = false;
+    // Buttons first: the widgets below are for touch only.
+    if (ui_.pressed(kLeft)) page(-1);
+    if (ui_.pressed(kRight)) page(1);
+    if (ui_.pressed(kA) && c.video) go_play = true;
+    if (ui_.pressed(kX)) { remove(); }
+    if (ui_.pressed(kB)) { close(); g_.set_opacity(1); return; }
+    auto tap = [&](const char *id, Rect r, uint32_t ic) {
+        auto it = ui_.item(hash_id(id), r);
+        g_.circle(r.cx(), r.cy(), r.w / 2, {.08f, .05f, .15f, .75f}); g_.icon(ic, r.cx(), r.cy(), r.w * .5f, kText);
+        return it.clicked;
+    };
+    if (c.video) go_play |= tap("cp-play", {v.cx() - 70, v.cy() - 70, 140, 140}, icon::play_);
+    if (capture_ > 0 && tap("cp-prev", {28, 460, 72, 72}, icon::chevron_left_)) page(-1);
+    if (capture_ + 1 < int(album_.size()) && tap("cp-next", {kW - 100, 460, 72, 72}, icon::chevron_right_)) page(1);
+    if (tap("cp-del", {kW - 100, 130, 72, 72}, icon::trash_2_)) remove();
+    if (tap("cp-close", {kW - 100, 36, 72, 72}, icon::x_)) { close(); g_.set_opacity(1); return; }
+    std::string text = c.title.empty() ? L("Andere Software", "Other software") : c.title;
+    g_.text_in(S, 26, {kLeftX, 984, 760, 40}, text, kText);
+    g_.text_in(M, 22, {kLeftX, 1022, 760, 34}, capture_time(c) + "   " + format_size(c.size) + "   " + std::to_string(capture_ + 1) + " / " + std::to_string(album_.size()), kDim);
+    if (c.video) hint_bar({{"X", L("Löschen", "Delete")}, {"B", L("Zurück", "Back")}, {"A", L("Im Systemalbum abspielen", "Play in the system album")}});
+    else hint_bar({{"X", L("Löschen", "Delete")}, {"B", L("Zurück", "Back")}});
+    g_.set_opacity(1);
+    if (go_play) open_external(External::Album);
+}
+
+// ---- apps --------------------------------------------------------------
+
 void App::draw_apps() {
-    top_bar(3);
+    top_bar(4);
     Rect view{kLeftX, 150, 1728, 850};
     struct A { std::string id, name, sub, key; uint32_t ic; std::function<void()> act; };
     std::vector<A> v = {
-        {"a-album", "Album", L("Bilder und Videos", "Pictures and videos"), "", icon::image_, [this] { open_external(External::Album); }},
-        {"a-pad", "Controller", L("Verbinden und ordnen", "Pair and arrange"), "", icon::gamepad_2_, [this] { sys_.pair_controllers(); }},
+        {"a-album", L("Systemalbum", "System album"), L("Videos abspielen", "Play videos"), "", icon::video_, [this] { open_external(External::Album); }},
+        {"a-pad", "Controller", L("Verbinden", "Pair"), "", icon::gamepad_2_, [this] { sys_.pair_controllers(); }},
         {"a-mii", "Mii Editor", L("Miis bearbeiten", "Edit Miis"), "", icon::users_, [this] { open_external(External::MiiEdit); }},
         {"a-net", L("Internet", "Internet"), L("WLAN einrichten", "Set up Wi-Fi"), "", icon::wifi_, [this] { open_external(External::NetConnect); }}};
     for (auto &h : homebrew_) v.push_back({"n" + h.path, h.name, h.author.empty() ? "Homebrew" : h.author, "nro:" + h.path, icon::code_, [this, h] { run_homebrew(h); }});
@@ -910,7 +1023,8 @@ std::vector<Row> App::settings_rows(SettingsPage p) {
         break;
     }
     default:
-        v = emulation_rows();
+        tog(L("Spiele vom internen Speicher anzeigen", "Show games on the internal storage"), settings_.show_internal_games, 9, [this] { settings_.show_internal_games = !settings_.show_internal_games; save_settings(); set_native(); refresh_stats(); requery(); }, L("Ausgeblendete Spiele und ihre Spielstände bleiben unverändert installiert", "Hidden games and their saves stay installed and unchanged"));
+        for (auto &r : emulation_rows()) v.push_back(r);
         for (auto &i : all_platforms()) {
             if (i.id == Platform::Unknown) continue;
             std::string bios;
@@ -922,7 +1036,7 @@ std::vector<Row> App::settings_rows(SettingsPage p) {
 }
 
 void App::draw_settings() {
-    top_bar(4);
+    top_bar(5);
     Rect side{kLeftX, 150, 440, 850}, main{kLeftX + 496, 150, 1232, 850};
     g_.icon(icon::settings_, side.x + 46, side.y + 42, 44, kText);
     g_.text(B, 38, side.x + 84, side.y + 56, L("Einstellungen", "Settings"), kText);
@@ -1010,7 +1124,7 @@ void App::draw_control_center() {
     float w4 = (W - 3 * 28) / 4;
     if (tile("c-pad", {x, y, w4, 212}, icon::gamepad_2_, "Controller", "", false)) sys_.pair_controllers();
     if (tile("c-shot", {x + w4 + 28, y, w4, 212}, icon::camera_, "Screenshot", "", false)) { cc_ = false; shot_ = true; }
-    if (tile("c-album", {x + 2 * (w4 + 28), y, w4, 212}, icon::video_, "Album", "", false)) { cc_ = false; open_external(External::Album); }
+    if (tile("c-album", {x + 2 * (w4 + 28), y, w4, 212}, icon::image_, "Album", "", false)) { cc_ = false; go(Screen::Album); }
     if (tile("c-off", {x + 3 * (w4 + 28), y, w4, 212}, icon::power_, L("Ausschalten", "Power"), "", false)) power_menu();
     if (ui_.pressed(kB) || ui_.pressed(kPlus)) { snd(2); cc_ = false; }
     hint_bar({{"B", L("Schließen", "Close")}, {"A", L("Auswählen", "Select")}});

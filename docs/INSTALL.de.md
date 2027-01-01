@@ -1,6 +1,6 @@
 # Installation, Entfernen und Wiederherstellung
 
-Dies ist eine Alpha-Version, die **noch nie auf einer Konsole gelaufen ist**. Nutze sie nur in einer emuMMC und behalte ein NAND-Backup.
+Dies ist eine Alpha-Version, die bisher nur auf einer einzigen Konsole gestartet wurde. Nutze sie nur in einer emuMMC und behalte ein NAND-Backup.
 
 ## Welches Atmosphère?
 
@@ -13,7 +13,7 @@ Ein gelber Bildschirm direkt nach dem Start heißt meistens, dass Atmosphère ä
 | 23.5.0 | 1.12.2 oder neuer |
 | 23.6.0 | 1.12.3 oder neuer |
 
-VERTEX 0.1.0-alpha.2 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
+VERTEX 0.1.0-alpha.3 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
 
 ## 1. Karte vorbereiten
 

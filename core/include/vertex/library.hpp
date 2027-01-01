@@ -28,6 +28,7 @@ struct Game {
     uint64_t title_id = 0;
     bool launchable = true, has_update = false;
     int dlc_count = 0;
+    bool internal = false;          // the base game lies on the console storage, not on SD or game card
     std::string version;
     bool native() const { return platform == Platform::Switch; }
 };

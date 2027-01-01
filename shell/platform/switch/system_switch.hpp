@@ -23,6 +23,9 @@ public:
     std::vector<Game> native_games(const std::function<void(int, int)> &progress) override;
     bool native_icon(uint64_t title_id, std::string &bytes) override;
     bool native_stats(uint64_t title_id, const std::string &user, PlayStats &out) override;
+    std::vector<Capture> captures() override;
+    bool capture_image(const std::string &id, bool full, std::string &bytes) override;
+    bool delete_capture(const std::string &id) override;
     uint64_t suspended() override { return suspended_; }
     Status status() override;
     SystemInfo info() override;
@@ -50,9 +53,9 @@ private:
     ul::smi::MenuStartMode mode_;
     ul::smi::SystemStatus st_;
     uint64_t suspended_ = 0;
-    std::mutex m_, control_m_;
+    std::mutex m_, control_m_, caps_m_;
     std::vector<Event> events_;
-    bool audio_ = false, lbl_ = false, audctl_ = false, ts_ = false, pdm_ = false;
+    bool audio_ = false, lbl_ = false, audctl_ = false, ts_ = false, pdm_ = false, caps_ = false;
 };
 
 }

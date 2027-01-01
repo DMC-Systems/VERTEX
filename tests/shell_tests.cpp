@@ -100,6 +100,44 @@ int main(int argc, char **argv) {
         r.app.test_details("sw-0100000000010000"); r.step(10); r.press(kA); r.step(60);
         CHECK(r.alive && r.sys.last_launch.empty());
     }
+    {   // Games on the console storage are hidden, a running one stays reachable
+        auto some = [&](MockSystem &s) { games(s); s.native[1].internal = true; s.cold = false; s.user = s.list[0].id; };
+        Paths p{root + "/vertex"};
+        {
+            Rig r(gl, g, assets, root, some); r.boot(Screen::Home);
+            CHECK(r.app.library().find("sw-0100000000010000") && !r.app.library().find("sw-0100000000020000"));
+            r.sys.events.push_back(Event::GamesChanged); r.step(5);
+            CHECK(!r.app.library().find("sw-0100000000020000"));
+            r.app.test_settings(SettingsPage::Games); r.step(10); r.step(2, {0, 0, true, 1000, 205}); r.step(3);   // first row: the switch
+            CHECK(r.app.library().find("sw-0100000000020000"));
+            r.press(kA);
+            CHECK(!r.app.library().find("sw-0100000000020000"));
+        }
+        Settings st; st.load(p); CHECK(!st.show_internal_games);
+        Rig r(gl, g, assets, root, [&](MockSystem &s) { some(s); s.paused = 0x0100000000020000; }); r.boot(Screen::Home);
+        CHECK(r.app.library().find("sw-0100000000020000"));
+    }
+    {   // Album: Horizon captures and own files, filter, viewer, delete, video
+        Paths p{root + "/vertex"};
+        make_dirs(p.root + "/screenshots");
+        write_file_atomic(p.root + "/screenshots/Demo-270101-101112.png", "x");
+        write_file_atomic(p.root + "/screenshots/notes.txt", "x");
+        Rig r(gl, g, assets, root, [&](MockSystem &s) { games(s); s.sample_captures(s.native); s.cold = false; s.user = s.list[0].id; });
+        r.boot(Screen::Home);
+        r.press(kR); r.press(kR);
+        CHECK(r.app.screen() == Screen::Album && r.app.test_album() == 8);
+        r.press(kZR); CHECK(r.app.test_album() == 6);
+        r.press(kZR); CHECK(r.app.test_album() == 2);
+        r.press(kA); r.press(kRight); r.press(kB);       // open, page, close
+        CHECK(r.app.screen() == Screen::Album);
+        r.press(kA); r.press(kX); r.press(kDown); r.press(kA); r.step(10);   // delete, but keep
+        CHECK(r.sys.shots.size() == 7);
+        r.press(kX); r.press(kA); r.step(10);            // delete
+        CHECK(r.sys.shots.size() == 6 && r.app.test_album() == 1);
+        r.press(kA); r.step(60);                         // a video opens the system album
+        CHECK(!r.alive && r.sys.last_launch == "external" + std::to_string(int(External::Album)));
+        CHECK(exists(p.root + "/screenshots/Demo-270101-101112.png"));
+    }
     {   // Every screen survives a long random walk
         Rig r(gl, g, assets, root, [&](MockSystem &s) { games(s); s.cold = false; s.user = s.list[0].id; s.launch_ok = false; });
         r.boot(Screen::Home);

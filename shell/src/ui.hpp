@@ -35,7 +35,8 @@ public:
     void focus(Id id) { focus_[layer_] = id; force_ = true; }
     Id focused() const { auto it = focus_.find(top_); return it == focus_.end() ? 0 : it->second; }
     bool is_focused(Id id) const { return focused() == id; }
-    void default_focus(Id id) { if (!focus_.count(layer_) || !focus_[layer_]) focus_[layer_] = id; }
+    // Also where the focus lands when the focused widget disappears.
+    void default_focus(Id id) { if (active()) fallback_ = id; if (!focus_.count(layer_) || !focus_[layer_]) focus_[layer_] = id; }
     void clear_focus(int layer) { focus_.erase(layer); }
     // The rest of the old screen may still run this frame, so the base layer
     // forgets its focus only at end().
@@ -65,7 +66,7 @@ private:
     float dt_ = 0, sx_ = 0, sy_ = 0, press_t_ = 0;
     int layer_ = 0, top_ = 0;
     bool force_ = false, reset_ = false, moved_ = false, dragging_ = false, tap_ = false, touch_mode_ = false;
-    Id press_id_ = 0;
+    Id press_id_ = 0, fallback_ = 0;
     int missing_ = 0;
 };
 

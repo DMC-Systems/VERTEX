@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <ctime>
+#include <sys/stat.h>
 
 namespace vertex {
 
@@ -35,6 +36,7 @@ bool App::start() {
         if (kind == "file") return read_file(v, bytes, 24u << 20);
         if (kind == "native") return sys_.native_icon(strtoull(v.c_str(), nullptr, 16), bytes);
         if (kind == "nro") return homebrew_icon(v, bytes);
+        if (kind == "thumb" || kind == "capture") return v[0] == '/' || v.find(":/") != v.npos ? read_file(v, bytes, 24u << 20) : sys_.capture_image(v, kind == "capture", bytes);
         if (kind == "user") return sys_.user_icon(v, bytes);
         return false;
     });
@@ -56,10 +58,11 @@ void App::load() {
     read_file(assets_ + "/web/index.html", index_html_, 4u << 20);
     lib_.load();
     progress_ = .30f;
-    lib_.set_native_games(sys_.native_games([this](int i, int n) { progress_ = .30f + .45f * float(i) / float(std::max(1, n)); }));
+    native_all_ = sys_.native_games([this](int i, int n) { progress_ = .30f + .45f * float(i) / float(std::max(1, n)); });
     progress_ = .75f;
     homebrew_ = scan_homebrew(paths_.root.substr(0, paths_.root.rfind('/')) + "/switch");
     suspended_ = sys_.suspended();
+    set_native();
     // An emulator session ended by coming back here.
     if (auto s = take_session(paths_)) {
         Profile p(paths_, s->profile);
@@ -89,6 +92,53 @@ void App::stop() {
     tex_.stop();
     if (boot_ok_) { boot_.shutdown(); boot_ok_ = false; }
     g_.destroy(logo_);
+}
+
+// Games on the console storage stay installed and untouched, they are only
+// left out. A game that is open right now must stay reachable.
+void App::set_native() {
+    auto v = native_all_;
+    if (!settings_.show_internal_games) std::erase_if(v, [this](auto &g) { return g.internal && g.title_id != suspended_; });
+    lib_.set_native_games(std::move(v));
+}
+
+std::string App::hidden_hint() const {
+    auto n = std::count_if(native_all_.begin(), native_all_.end(), [this](auto &g) { return g.internal && g.title_id != suspended_; });
+    if (!n || settings_.show_internal_games) return "";
+    return de_ ? std::to_string(n) + (n == 1 ? " Spiel" : " Spiele") + " vom internen Speicher ausgeblendet" : std::to_string(n) + (n == 1 ? " game" : " games") + " on the internal storage hidden";
+}
+
+void App::load_album() {
+    captures_ = sys_.captures();
+    for (auto &c : captures_) { auto it = std::find_if(native_all_.begin(), native_all_.end(), [&](auto &g) { return g.title_id == c.title_id; }); if (it != native_all_.end()) c.title = it->title; }
+    // VERTEX and the emulators write here.
+    auto dir = paths_.root + "/screenshots";
+    for (auto &n : list_dir(dir)) {
+        auto l = lower(n);
+        if (!l.ends_with(".jpg") && !l.ends_with(".png")) continue;
+        Capture c; c.id = c.path = dir + "/" + n;
+        struct stat st{};
+        if (stat(c.path.c_str(), &st) || !S_ISREG(st.st_mode)) continue;
+        c.size = uint64_t(st.st_size);
+        time_t t = st.st_mtime; tm b = *localtime(&t); char d[80];
+        snprintf(d, sizeof d, "%04d%02d%02d%02d%02d%02d", b.tm_year + 1900, b.tm_mon + 1, b.tm_mday, b.tm_hour, b.tm_min, b.tm_sec);
+        c.time = d;
+        // RetroArch: <game>-YYMMDD-hhmmss.png
+        c.title = n.substr(0, n.size() - 4);
+        if (c.title.starts_with("VERTEX_")) c.title = "VERTEX";
+        else if (auto s = c.title.size(); s > 14 && c.title[s - 7] == '-' && c.title[s - 14] == '-') c.title.resize(s - 14);
+        captures_.push_back(std::move(c));
+    }
+    std::stable_sort(captures_.begin(), captures_.end(), [](auto &a, auto &b) { return a.time > b.time; });
+    album_.clear();
+    for (auto &c : captures_) if (!album_filter_ || c.video == (album_filter_ == 2)) album_.push_back(c);
+    if (capture_ >= int(album_.size())) capture_ = int(album_.size()) - 1;
+}
+
+std::string App::capture_time(const Capture &c) const {
+    auto &t = c.time; if (t.size() < 12) return "";
+    auto y = t.substr(0, 4), m = t.substr(4, 2), d = t.substr(6, 2), h = t.substr(8, 2) + ":" + t.substr(10, 2);
+    return (de_ ? d + "." + m + "." + y : m + "/" + d + "/" + y) + "  " + h;
 }
 
 void App::refresh_stats() {
@@ -159,6 +209,8 @@ void App::go(Screen s) {
     enter_ = 0;
     ui_.new_screen();
     if (profile_) requery();
+    capture_ = -1;
+    if (s == Screen::Album) load_album();
     if (s == Screen::Store || s == Screen::Settings) storage_ = sys_.storage();
 }
 
@@ -364,7 +416,7 @@ void App::screenshot() {
     char name[64];
     snprintf(name, sizeof name, "/VERTEX_%04d%02d%02d_%lld.jpg", st_.year, st_.month, st_.day, static_cast<long long>(time(nullptr)));
     bool ok = stbi_write_jpg((dir + name).c_str(), w, h, 3, px.data(), 92) != 0;
-    toast(ok ? L("Screenshot unter /vertex/screenshots gespeichert", "Screenshot saved to /vertex/screenshots") : L("Screenshot fehlgeschlagen", "Screenshot failed"), icon::camera_);
+    toast(ok ? L("Screenshot im Album gespeichert", "Screenshot saved to the album") : L("Screenshot fehlgeschlagen", "Screenshot failed"), icon::camera_);
 }
 
 // ---- frame -------------------------------------------------------------
@@ -377,6 +429,7 @@ void App::handle_events() {
             if (!dialogs_.empty()) { dialogs_.clear(); break; }
             if (sheet_) { sheet_ = false; break; }
             if (cc_) { cc_ = false; break; }
+            if (capture_ >= 0) { capture_ = -1; break; }
             if (screen_ == Screen::Home || screen_ == Screen::Login || screen_ == Screen::Profiles) open_cc_ = true;
             else go(Screen::Home);
             break;
@@ -388,7 +441,8 @@ void App::handle_events() {
     }
     if (native_dirty_ && loaded_ && screen_ != Screen::Boot) {
         native_dirty_ = false;
-        lib_.set_native_games(sys_.native_games([](int, int) {}));
+        native_all_ = sys_.native_games([](int, int) {});
+        set_native();
         refresh_stats(); requery();
     }
 }
@@ -415,7 +469,7 @@ bool App::frame(const Input &raw, double now, int x, int y, int w, int h, uint32
     Input in = raw;
     if (leave_.active || screen_ == Screen::Boot) in = {};
     ui_.begin(in, dt_);
-    int top = !dialogs_.empty() ? 30 + int(dialogs_.size()) : kb_.open ? 25 : sheet_ ? 20 : cc_ ? 10 : 0;
+    int top = !dialogs_.empty() ? 30 + int(dialogs_.size()) : kb_.open ? 25 : sheet_ ? 20 : cc_ ? 10 : capture_ >= 0 ? 5 : 0;
     ui_.set_top(top);
     enter_ = std::min(1.f, enter_ + dt_ * 4.5f);
 
@@ -432,8 +486,9 @@ bool App::frame(const Input &raw, double now, int x, int y, int w, int h, uint32
         draw_screen(screen_, now, w, h);
         g_.set_opacity(1); g_.set_offset(0, 0);
     }
-    if (shot_) { shot_ = false; screenshot(); }
+    if (shot_) { shot_ = false; screenshot(); if (screen_ == Screen::Album) load_album(); }
     if (open_cc_) { open_cc_ = false; cc_ = true; g_.capture_blur(); ui_.snap(hash_id("cc"), 0); ui_.clear_focus(10); pads_ = sys_.controllers(); snd(1); }
+    if (capture_ >= 0 && !(cc_)) draw_capture();
     if (cc_) draw_control_center();
     if (sheet_) draw_sheet();
     if (kb_.open) draw_keyboard();
@@ -471,6 +526,7 @@ void App::draw_screen(Screen s, double now, int w, int h) {
     case Screen::Home: draw_home(); break;
     case Screen::Library: draw_library(); break;
     case Screen::Details: draw_details(); break;
+    case Screen::Album: draw_album(); break;
     case Screen::Store: draw_store(); break;
     case Screen::Apps: draw_apps(); break;
     case Screen::Settings: draw_settings(); break;

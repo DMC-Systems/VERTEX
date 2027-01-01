@@ -13,6 +13,7 @@ struct Settings {
     bool boot_animation = true;
     bool online_metadata = true;        // cover download from the libretro thumbnail server
     bool setup_done = false;
+    bool show_internal_games = false;   // Switch games stored on the console itself
     // emulation
     bool auto_save_state = false;       // resume where the game was left
     bool crt_filter = false;

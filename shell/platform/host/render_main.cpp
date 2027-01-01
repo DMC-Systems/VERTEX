@@ -26,6 +26,7 @@ int main(int argc, char **argv) {
     add(0x0100000000010000, "Nova Kart Deluxe", "Beispiel Studio", "3.0.4", 2);
     add(0x0100000000020000, "Chronicles of the Wild Horizon", "Beispiel Studio", "1.6.0", 1);
     add(0x0100000000030000, "Metro Drift", "Beispiel Studio", "1.0.1", 0);
+    sys.sample_captures(sys.native);
     Paths paths{root + "/vertex"};
     App app(sys, g, paths, assets);
     app.start();
@@ -47,6 +48,7 @@ int main(int argc, char **argv) {
     app.go(Screen::Home); shot("3-home");
     app.go(Screen::Library); shot("4-library");
     app.test_details("sw-0100000000020000"); shot("5-details");
+    app.go(Screen::Album); shot("5b-album"); app.test_capture(0); shot("5c-album-picture"); app.test_capture(1); shot("5d-album-video");
     app.test_store(StorePage::Install, true); shot("6-store");
     app.go(Screen::Library); run(1); app.test_control_center(); shot("7-control-center");
     sys.events.push_back(Event::Home);

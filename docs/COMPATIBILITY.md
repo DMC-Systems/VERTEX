@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.2, built for firmware up to 23.6.x (Atmosphère 1.12.3). On 2026-12-31 it started into VERTEX on a real Switch V1 (firmware 23.6.0, emuMMC). Everything else is still untested on hardware.
+State of 0.1.0-alpha.3, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.3 itself has not run on a console yet; on 2026-12-31 alpha.2 started into VERTEX on a real Switch V1 (firmware 23.6.0, emuMMC). Everything else is still untested on hardware.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -12,6 +12,8 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Boot guard and fallback | x | x | - | - | experimental |
 | VERTEX Recovery app | x | x | - | - | |
 | Boot animation, login, profiles, home, library, details, store, control center, settings | x | x | x | - | rendered and operated with simulated input |
+| Games on the internal storage hidden, switch in the settings | x | x | mock | - | only hidden, nothing is deleted or moved |
+| Album: pictures and videos of Horizon and `/vertex/screenshots` | x | x | mock | - | view, filter, delete; videos play in the system album |
 | Native games: list, start, suspend, resume, close | x | x | mock | - | only the UI flow is tested, with a simulated system |
 | Mods in `/atmosphere/contents`, e.g. DMC EXPANSION | x | x | - | - | VERTEX does not touch them; Atmosphère loads them as before |
 | Web store: PIN, upload, detection, rename, cover, delete | x | x | x | - | tested in Chrome against the PC build |
@@ -20,7 +22,7 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Brightness, volume, wireless, pairing, sleep, restart, power off | x | x | mock | - | |
 | Screenshot from the control center | x | x | - | - | VERTEX screens only |
 | NSP/XCI installation | - | - | - | - | recognised and refused |
-| File manager, themes, overclocking, video recording, achievements | - | - | - | - | not in this version |
+| File manager, themes, overclocking, own video recording, achievements | - | - | - | - | not in this version |
 
 ## Emulated systems
 

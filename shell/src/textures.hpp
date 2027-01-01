@@ -19,7 +19,8 @@ public:
     using Loader = std::function<bool(const std::string &key, std::string &bytes)>;
     void start(Gfx *g, Loader l);
     void stop();
-    // key: "file:<path>", "native:<title id>", "nro:<path>", "user:<id>"
+    // key: "file:<path>", "native:<title id>", "nro:<path>", "user:<id>",
+    //      "thumb:<capture>", "capture:<capture>"
     const Art &get(const std::string &key);
     void forget(const std::string &key);
     void pump(float dt, int uploads = 2);      // once per frame, on the GL thread

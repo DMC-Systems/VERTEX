@@ -64,7 +64,7 @@ void Textures::decode(Job &j) {
     if (!stbi_info_from_memory(src, int(raw.size()), &w, &h, &n) || w < 1 || h < 1 || w > 8192 || h > 8192 || int64_t(w) * h > 24'000'000) return;
     auto *px = stbi_load_from_memory(src, int(raw.size()), &w, &h, &n, 4);
     if (!px) return;
-    int side = j.key.find("-hero.") != j.key.npos ? 1600 : kMaxSide;
+    int side = j.key.find("-hero.") != j.key.npos || j.key.starts_with("capture:") ? 1600 : kMaxSide;
     float k = std::min(1.f, float(side) / float(std::max(w, h)));
     j.w = std::max(1, int(float(w) * k)); j.h = std::max(1, int(float(h) * k));
     j.px.resize(size_t(j.w * j.h * 4));

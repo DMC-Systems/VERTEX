@@ -35,6 +35,7 @@ public:
             native.push_back(g);
             if (x.launches) stats_[x.id] = {int64_t(time(nullptr)) - x.days * 86400 - 600, uint64_t(x.hours) * 3600, uint32_t(x.launches), false};
         }
+        sample_captures(native);
     }
     // Horizon keeps the play time of native games; here it is counted while the
     // stand-in for the game is on screen.

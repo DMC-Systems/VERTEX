@@ -30,7 +30,7 @@ VERTEX is an in-development console system environment designed for the Nintendo
 
 ## Project status
 
-**0.1.0-alpha.1: compiled and tested on a PC, not yet tested on a console.** See the [compatibility matrix](docs/COMPATIBILITY.md) for the exact state of each function.
+**0.1.0-alpha.3: compiled and tested on a PC. The previous alpha started on a real console.** See the [compatibility matrix](docs/COMPATIBILITY.md) for the exact state of each function.
 
 ![VERTEX home screen, rendered on a PC with sample data](docs/images/home.png)
 

@@ -26,6 +26,11 @@ public:
     bool user_icon(const std::string &, std::string &) override { return false; }
     std::vector<Game> native_games(const std::function<void(int, int)> &p) override { p(1, 1); return native; }
     bool native_icon(uint64_t id, std::string &b) override { char n[40]; snprintf(n, sizeof n, "/%016llx.png", static_cast<unsigned long long>(id)); return read_file(art_dir + n, b); }
+    std::vector<Capture> shots;
+    std::vector<Capture> captures() override { return shots; }
+    bool capture_image(const std::string &id, bool, std::string &b) override { for (auto &c : shots) if (c.id == id) return native_icon(c.title_id, b); return false; }
+    bool delete_capture(const std::string &id) override { return std::erase_if(shots, [&](auto &c) { return c.id == id; }) > 0; }
+    void sample_captures(const std::vector<Game> &g) { for (size_t i = 0; i < 7 && !g.empty(); i++) { char t[20]; snprintf(t, sizeof t, "202612%02d%02d4210", int(30 - i * 3), int(20 - i)); shots.push_back({"s" + std::to_string(i), i % 3 == 1, g[i % g.size()].title_id, (i % 3 == 1 ? 31ull << 20 : 312ull << 10), t, "", ""}); } }
     bool native_stats(uint64_t id, const std::string &, PlayStats &s) override { if (!(id & 0x10000)) return false; s = {int64_t(time(nullptr)) - 86400, 42 * 3600, 37, false}; return true; }
     uint64_t suspended() override { return paused; }
     Status status() override {
