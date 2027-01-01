@@ -53,6 +53,52 @@ int main(int argc, char **argv) {
         CHECK(r.sys.last_argv == r.sys.list[0].id);
         CHECK(r.sys.healthy == 1);
     }
+    {   // Sound: boot sound, hand-over to the music, silence in games
+        Rig r(gl, g, assets, root, games);
+        int64_t clock = 0, start = -1, impact = -1; int loud = 0; bool quiet_end = true;
+        auto run = [&](int n, Input in = {}) {
+            for (int i = 0; i < n && r.alive; i++) {
+                r.step(1, in); in.down = 0;
+                int16_t b[1600] = {}; if (r.sys.pull) r.sys.pull(b, 800);
+                int peak = 0; for (auto s : b) peak = std::max(peak, std::abs(int(s)));
+                if (impact < 0 && peak > 12000) impact = clock;
+                clock += 800;
+                if (auto p = r.app.test_audio().music_position(); start < 0 && p >= 0) { start = clock - p; loud = peak; }
+                quiet_end = peak == 0;
+            }
+        };
+        run(60); for (int i = 0; i < 2000 && !r.app.loaded(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        run(540);
+        CHECK(r.app.screen() == Screen::Login);
+        CHECK(impact > 110000 && impact < 130000);       // with the picture, 2.6 s
+        CHECK(start - impact >= Audio::kPickup - 800 && start - impact <= Audio::kPickup + 800);   // in time, no gap
+        CHECK(loud > 1000);
+        r.press(kA); r.press(kA); CHECK(r.app.screen() == Screen::Home);
+        run(60, {kA, kA});                               // starts the game
+        CHECK(!r.alive); CHECK(quiet_end);
+    }
+    {   // The switch in the settings, and the loop over its end
+        Rig r(gl, g, assets, root, [&](MockSystem &s) { games(s); s.cold = false; s.user = s.list[0].id; });
+        r.boot(Screen::Home);
+        std::vector<int16_t> b(48000 * 2);
+        auto peak = [&] { r.sys.pull(b.data(), 48000); r.sys.pull(b.data(), 48000); int p = 0; for (auto s : b) p = std::max(p, std::abs(int(s))); return p; };
+        CHECK(peak() > 500);
+        // No click where the loop closes: its largest step is an ordinary one.
+        int seam = 0, usual = 0; int16_t last = 0;
+        for (int i = 0; i < 180 * 100; i++) {
+            auto p = r.app.test_audio().music_position();
+            r.sys.pull(b.data(), 480);
+            int &s = p >= Audio::kLoop - 960 || p < Audio::kFade + 960 ? seam : usual;
+            for (size_t k = 0; k < 960; k += 2) { if (i || k) s = std::max(s, std::abs(b[k] - last)); last = b[k]; }
+        }
+        printf("largest step %d, around the join %d\n", usual, seam);
+        CHECK(seam > 0 && seam <= usual);
+        CHECK(r.app.test_audio().music_position() < Audio::kLoop + Audio::kFade);
+        r.app.test_settings(SettingsPage::Audio); r.step(10);
+        r.step(2, {0, 0, true, 1000, 315}); r.step(3); CHECK(peak() == 0);
+        Settings st; st.load(r.paths); CHECK(!st.music && st.sounds && st.boot_sound);
+        r.press(kA); r.step(3); CHECK(peak() > 500);
+    }
     {   // A failed launch keeps the shell running
         Rig r(gl, g, assets, root, [&](MockSystem &s) { games(s); s.cold = false; s.user = s.list[1].id; s.launch_ok = false; });
         r.boot(Screen::Home);

@@ -30,6 +30,8 @@ bool App::start() {
     }
     if (sys_.cold_start() && settings_.boot_animation)
         boot_ok_ = boot_.init((assets_ + "/boot").c_str(), de_ ? boot::Language::German : boot::Language::English);
+    if (boot_ok_ && settings_.boot_sound) audio_.load_boot(assets_ + "/audio");
+    sys_.start_audio([this](int16_t *p, size_t n) { audio_.render(p, n); });
     tex_.start(&g_, [this](const std::string &key, std::string &bytes) {
         auto c = key.find(':');
         auto kind = key.substr(0, c), v = key.substr(c + 1);
@@ -50,6 +52,8 @@ bool App::start() {
 
 void App::load() {
     progress_ = .05f;
+    // After a game the music goes on with another part of the piece.
+    audio_.load_music(assets_ + "/audio", sys_.cold_start() ? 0 : int(time(nullptr) % Audio::kSections));
     users_ = sys_.users();
     info_ = sys_.info();
     storage_ = sys_.storage();
@@ -83,8 +87,10 @@ void App::load() {
 
 void App::stop() {
     quit_ = true;
+    sys_.stop_audio();
     cover_cv_.notify_all();
     for (auto *t : {&loader_, &covers_, &checker_}) if (t->joinable()) t->join();
+    if (save_at_ > 0) save_settings();
     if (web_) web_->stop();
     web_.reset();
     if (profile_) profile_->save();
@@ -219,6 +225,7 @@ void App::test_details(const std::string &id) { open_details(id); }
 void App::test_store(StorePage p, bool on) { store_page_ = p; go(Screen::Store); if (on) server(true); }
 
 void App::save_settings() {
+    save_at_ = 0;
     settings_.save(paths_);
     de_ = settings_.language == "de" || (settings_.language == "auto" && sys_.german());
 }
@@ -301,7 +308,7 @@ void App::open_external(External e) {
 }
 
 void App::power_menu() {
-    auto p = [this](Power a) { return [this, a] { if (profile_) profile_->save(); if (web_) web_->stop(); sys_.power(a); }; };
+    auto p = [this](Power a) { return [this, a] { if (profile_) profile_->save(); if (web_) web_->stop(); quiet_ = a != Power::Sleep; sys_.power(a); }; };
     ask({L("Ausschalten", "Power"), suspended_ ? L("Ein Spiel ist noch geöffnet. Speichere es, bevor du neu startest oder ausschaltest.", "A game is still open. Save it before you restart or shut down.") : "",
          {{L("Standby", "Sleep"), p(Power::Sleep), icon::moon_, false},
           {L("Neu starten", "Restart"), p(Power::Reboot), icon::rotate_ccw_, false},
@@ -451,6 +458,9 @@ bool App::frame(const Input &raw, double now, int x, int y, int w, int h, uint32
     dt_ = last_ < 0 ? 0 : float(std::clamp(now - last_, 0.0, .05));
     last_ = now_ = now;
     handle_events();
+    audio_.silence(leave_.active || quiet_);
+    audio_.music(settings_.music, settings_.music_volume);
+    if (save_at_ > 0 && (now >= save_at_ || leave_.active)) save_settings();
     if (now >= next_status_) {
         next_status_ = now + 1;
         st_ = sys_.status();

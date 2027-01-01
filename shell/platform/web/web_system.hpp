@@ -84,7 +84,9 @@ public:
     void set_auto_brightness(bool on) override { auto_light = on; }
     void set_volume(float v) override { vol = v; }
     void set_wireless(bool on) override { wireless = on; }
-    void sound(int id) override { EM_ASM({ if (Module.vxSound) Module.vxSound($0, $1); }, id, double(vol)); }
+    void start_audio(std::function<void(int16_t *, size_t)> f) override { pull = std::move(f); }
+    void stop_audio() override { pull = nullptr; }
+    std::function<void(int16_t *, size_t)> pull;
 
 private:
     std::string art_path(uint64_t id) const { char n[40]; snprintf(n, sizeof n, "/art/%016llx.jpg", static_cast<unsigned long long>(id)); return assets + n; }

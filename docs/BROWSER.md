@@ -4,7 +4,7 @@
 
 | Real | Simulated or missing |
 |---|---|
-| Boot animation, all screens, menus, search, favourites, settings | Games and emulators: a placeholder appears, HOME returns to VERTEX |
+| Boot animation, boot sound, menu music, all screens, menus, search, favourites, settings | Games and emulators: a placeholder appears, HOME returns to VERTEX |
 | ROM and disc import: recognition, checks, duplicates, game database | Library, profiles, system versions, battery, Wi-Fi, storage, temperature: sample data |
 | Pause and resume, power menu and warm start as seen by the shell | The store's web server: a page cannot listen for connections, files are dropped onto the window |
 | | Online covers and update check |

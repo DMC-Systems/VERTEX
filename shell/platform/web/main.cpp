@@ -87,6 +87,14 @@ EMSCRIPTEN_KEEPALIVE int vx_frame(double now, unsigned down, unsigned held, int 
 EMSCRIPTEN_KEEPALIVE const char *vx_away() { auto &a = g_sys.away; return reply({{"kind", a.kind}, {"title", a.title}, {"art", a.art}, {"detail", a.detail}}); }
 EMSCRIPTEN_KEEPALIVE int vx_power() { int p = g_sys.power_request; g_sys.power_request = 0; return p; }
 EMSCRIPTEN_KEEPALIVE int vx_pairing() { bool p = g_sys.pair_request; g_sys.pair_request = false; return p; }
+// The next samples, 16 bit stereo at 48 kHz, at most 4096 frames. 0: silence
+EMSCRIPTEN_KEEPALIVE const int16_t *vx_audio(int frames) {
+    static int16_t b[4096 * 2];
+    if (!g_sys.pull || frames > 4096) return nullptr;
+    g_sys.pull(b, size_t(frames));
+    return b;
+}
+EMSCRIPTEN_KEEPALIVE float vx_volume() { return g_sys.vol; }
 EMSCRIPTEN_KEEPALIVE float vx_brightness() { return g_sys.light; }
 EMSCRIPTEN_KEEPALIVE int vx_screen() { return g_app ? int(g_app->screen()) : -1; }
 

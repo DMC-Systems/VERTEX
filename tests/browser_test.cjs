@@ -4,7 +4,7 @@ const {chromium} = require('playwright'), path = require('path'), fs = require('
 const [page0, shots] = process.argv.slice(2);
 let failed = 0, total = 0;
 const check = (name, ok) => { total++; if (!ok) failed++; console.log(ok ? 'ok   ' : 'FAIL ', name); };
-const [LOGIN, PROFILES, HOME, LIBRARY, DETAILS, STORE, APPS, SETTINGS] = [1, 2, 3, 4, 5, 6, 7, 8];
+const [LOGIN, PROFILES, HOME, LIBRARY, DETAILS, ALBUM, STORE, APPS, SETTINGS] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 (async () => {
   const b = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
@@ -15,6 +15,7 @@ const [LOGIN, PROFILES, HOME, LIBRARY, DETAILS, STORE, APPS, SETTINGS] = [1, 2, 
     // A small picture keeps software rendering fast; the layout is the same.
     await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const c = document.getElementById('screen'); c.width = 640; c.height = 360; }));
     await p.goto('file://' + path.resolve(page0));
+    await p.click('#away button');
     const x = {
       p, screen: () => p.evaluate(() => vx.screen()), mode: () => p.evaluate(() => mode),
       until: (s, ms = 40000) => p.waitForFunction(s => vx.screen() === s, s, {timeout: ms}).then(() => true, () => false),
@@ -38,6 +39,7 @@ const [LOGIN, PROFILES, HOME, LIBRARY, DETAILS, STORE, APPS, SETTINGS] = [1, 2, 
       await x.key('r'); check('library', await x.screen() === LIBRARY); await x.shot('library');
       await x.key('Enter'); check('details', await x.screen() === DETAILS); await x.shot('details');
       await x.key('Escape'); check('back to the library', await x.screen() === LIBRARY);
+      await x.key('r'); check('album', await x.screen() === ALBUM);
       await x.key('r'); check('store', await x.screen() === STORE); await x.key('Enter'); await x.shot('store');
       await x.key('r'); check('apps', await x.screen() === APPS); await x.shot('apps');
       await x.key('r'); check('settings', await x.screen() === SETTINGS); await x.shot('settings');
@@ -45,6 +47,20 @@ const [LOGIN, PROFILES, HOME, LIBRARY, DETAILS, STORE, APPS, SETTINGS] = [1, 2, 
       await x.key('p'); await x.shot('quick-menu'); await x.key('p');
       await x.p.click('#b-help'); check('help opens', await x.p.locator('#help').isVisible()); await x.shot('help'); await x.key('Escape');
       check('Escape closes the help only', !await x.p.locator('#help').isVisible() && await x.screen() === HOME);
+    }),
+    session('sound', async x => {
+      const peak = () => x.p.evaluate(async () => {
+        const a = audio.createAnalyser(), d = new Float32Array(a.fftSize); volume.connect(a);
+        let top = 0;
+        for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 25)); a.getFloatTimeDomainData(d); for (const v of d) top = Math.max(top, Math.abs(v)); }
+        volume.disconnect(a); return top;
+      });
+      check('sound runs after switching on', await x.p.waitForFunction(() => audio?.state === 'running', null, {timeout: 5000}).then(() => true, () => false));
+      check('sign in', await x.login());
+      await x.p.waitForTimeout(3000); const loud = await peak(); check('music in the menu ' + loud.toFixed(3), loud > .01);
+      await x.key('Enter'); await x.p.waitForFunction(() => mode === 'away'); await x.p.waitForTimeout(400);
+      check('silence in a game', await peak() === 0);
+      await x.key('h'); await x.until(HOME); await x.p.waitForTimeout(2500); check('music again after the game', await peak() > .01);
     }),
     session('games', async x => {
       check('sign in', await x.login());
@@ -82,10 +98,10 @@ const [LOGIN, PROFILES, HOME, LIBRARY, DETAILS, STORE, APPS, SETTINGS] = [1, 2, 
       await x.p.waitForTimeout(300); check('import before the login is refused', /Profil/.test(await x.p.locator('#note').textContent()));
       await x.key('ArrowDown', 'Enter'); check('guest mode', await x.screen() === HOME);
       await x.key('x'); check('details as a guest', await x.screen() === DETAILS); await x.key('Escape');
-      await x.click(96, 876); await x.shot('power'); await x.key('Enter'); await x.p.waitForTimeout(400);
+      await x.key('p'); await x.click(1550, 778); await x.shot('power'); await x.key('Enter'); await x.p.waitForTimeout(400);
       check('sleep', await x.mode() === 'asleep');
       await x.key('Enter'); check('any key wakes', await x.mode() === 'on' && await x.screen() === HOME);
-      await x.click(96, 876); await x.key('ArrowDown', 'Enter'); await x.p.waitForTimeout(1500);
+      await x.click(1550, 778); await x.key('ArrowDown', 'Enter'); await x.p.waitForTimeout(1500);
       check('restart shows the boot animation', await x.screen() === 0 && await x.mode() === 'on');
     }),
   ]);

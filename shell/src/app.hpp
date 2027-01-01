@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
+#include "audio.hpp"
 #include "homebrew.hpp"
 #include "icons.hpp"
 #include "system.hpp"
@@ -60,6 +61,7 @@ public:
     void test_power() { power_menu(); }
     void test_keyboard() { keyboard("Suche", "zel", [](const std::string &) {}); }
     void test_user(const std::string &id) { select_user(id); }
+    const Audio &test_audio() const { return audio_; }
     bool loaded() const { return loaded_; }
     bool idle() { return loaded_ && !tex_.pending(); }
     Screen screen() const { return screen_; }
@@ -141,7 +143,7 @@ private:
     void save_settings();
     void screenshot();
     void check_update();
-    void snd(int id) { if (settings_.sounds) sys_.sound(id); }
+    void snd(int id) { if (settings_.sounds) audio_.tone(id); }
     void handle_events();
     void handle_imports();
     std::string import_text(const ImportResult &r) const;
@@ -165,6 +167,8 @@ private:
     boot::BootAnimation boot_;
     bool boot_ok_ = false, de_ = true;
     Texture logo_;
+    Audio audio_;
+    bool quiet_ = false;                        // the console is about to restart
 
     std::thread loader_, covers_, checker_;
     std::atomic<float> progress_{0};
@@ -184,6 +188,7 @@ private:
     std::vector<Homebrew> homebrew_;
     uint64_t suspended_ = 0;
     Status st_; Storage storage_; SystemInfo info_; std::vector<Controller> pads_;
+    double save_at_ = 0;                        // a slider moved: write the settings once it rests
     double next_status_ = 0, next_slow_ = 0;
     uint64_t seen_rev_ = 0;
     std::vector<Game> recent_, games_, native_all_;

@@ -36,26 +36,6 @@ bool parse(const std::string &s, AccountUid &u) {
 std::string fixed(const char *p, size_t n) { return std::string(p, strnlen(p, n)); }
 std::string code(Result rc) { char b[32]; snprintf(b, sizeof b, "%04d-%04d", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); return b; }
 
-// ---- sounds: short synthesised tones through audout --------------------
-constexpr int kRate = 48000;
-AudioOutBuffer g_buf[4];
-
-void make_tone(int i, float f0, float f1, float secs, float gain) {
-    size_t n = size_t(secs * kRate), bytes = (n * 4 + 0xFFF) & ~size_t(0xFFF);
-    auto *p = static_cast<s16 *>(memalign(0x1000, bytes));
-    if (!p) return;
-    memset(p, 0, bytes);
-    float ph = 0;
-    for (size_t k = 0; k < n; k++) {
-        float t = float(k) / float(n), f = f0 + (f1 - f0) * t;
-        ph += 6.2831853f * f / kRate;
-        float env = std::min(1.f, float(k) / 120) * std::pow(1 - t, 2.5f);
-        auto v = s16((std::sin(ph) + .25f * std::sin(2 * ph)) * env * gain * 32767);
-        p[k * 2] = p[k * 2 + 1] = v;
-    }
-    g_buf[i] = {}; g_buf[i].buffer = p; g_buf[i].buffer_size = bytes; g_buf[i].data_size = n * 4;
-}
-
 std::atomic<bool> g_abort{false};
 int curl_progress(void *, curl_off_t, curl_off_t, curl_off_t, curl_off_t) { return g_abort ? 1 : 0; }
 
@@ -78,13 +58,6 @@ void SwitchSystem::init() {
     caps_ = R_SUCCEEDED(capsaInitialize());
     pdm_ = R_SUCCEEDED(pdmqryInitialize());
     curl_global_init(CURL_GLOBAL_DEFAULT);
-    if (R_SUCCEEDED(audoutInitialize()) && R_SUCCEEDED(audoutStartAudioOut())) {
-        make_tone(0, 1320, 1400, .045f, .05f);
-        make_tone(1, 660, 1180, .11f, .10f);
-        make_tone(2, 820, 520, .10f, .08f);
-        make_tone(3, 990, 1480, .22f, .10f);
-        audio_ = true;
-    }
 }
 
 void SwitchSystem::on_message(const ul::smi::MenuMessageContext &m) {
@@ -434,11 +407,46 @@ bool SwitchSystem::http_get(const std::string &url, std::string &out, size_t lim
     return ok;
 }
 
-void SwitchSystem::sound(int id) {
-    if (!audio_ || id < 0 || id > 3 || !g_buf[id].buffer) return;
-    AudioOutBuffer *done; u32 n = 0; bool queued = false;
-    while (R_SUCCEEDED(audoutGetReleasedAudioOutBuffer(&done, &n)) && n) {}
-    if (R_SUCCEEDED(audoutContainsAudioOutBuffer(&g_buf[id], &queued)) && !queued) audoutAppendAudioOutBuffer(&g_buf[id]);
+// ---- sound ---------------------------------------------------------------
+// Four blocks of 512 frames are queued, about 43 ms (Audio::kLatency).
+
+void SwitchSystem::audio_thread(void *self) {
+    auto &s = *static_cast<SwitchSystem *>(self);
+    constexpr size_t kFrames = 512, kBuffers = 4;
+    alignas(0x1000) static u8 mem[kBuffers][0x1000];
+    static AudioOutBuffer buf[kBuffers];
+    auto fill = [&](AudioOutBuffer &b) { s.pull_(static_cast<int16_t *>(b.buffer), kFrames); audoutAppendAudioOutBuffer(&b); };
+    for (size_t i = 0; i < kBuffers; i++) {
+        buf[i] = {};
+        buf[i].buffer = mem[i]; buf[i].buffer_size = sizeof mem[i]; buf[i].data_size = kFrames * 4;
+        fill(buf[i]);
+    }
+    while (s.audio_run_) {
+        AudioOutBuffer *done = nullptr; u32 n = 0;
+        // Times out while the console sleeps.
+        if (R_FAILED(audoutWaitPlayFinish(&done, &n, 100'000'000))) { svcSleepThread(5'000'000); continue; }
+        for (; n && done; n = 0, audoutGetReleasedAudioOutBuffer(&done, &n)) fill(*done);
+    }
+}
+
+void SwitchSystem::start_audio(std::function<void(int16_t *, size_t)> pull) {
+    if (audio_run_ || R_FAILED(audoutInitialize())) return;
+    pull_ = std::move(pull);
+    audio_run_ = true;
+    // Away from the core that draws, and ahead of the worker threads.
+    bool ok = R_SUCCEEDED(audoutStartAudioOut());
+    if (ok && R_FAILED(threadCreate(&audio_t_, audio_thread, this, nullptr, 0x20000, 0x2B, 1)))
+        ok = R_SUCCEEDED(threadCreate(&audio_t_, audio_thread, this, nullptr, 0x20000, 0x2B, -2));
+    if (ok && R_FAILED(threadStart(&audio_t_))) { threadClose(&audio_t_); ok = false; }
+    if (!ok) { audio_run_ = false; audoutExit(); }
+}
+
+void SwitchSystem::stop_audio() {
+    if (!audio_run_.exchange(false)) return;
+    threadWaitForExit(&audio_t_);
+    threadClose(&audio_t_);
+    audoutStopAudioOut();
+    audoutExit();
 }
 
 }
