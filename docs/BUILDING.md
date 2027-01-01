@@ -38,7 +38,7 @@ Stand-alone emulators (recursive checkouts in `$WORK` of `build_emulators.sh`, c
 - [nezumiiruka](https://github.com/PalindromicBreadLoaf/nezumiiruka) `a1f31fd1fe22f2936e0b3df5cfcd72946d043886`
 - [dekopon](https://github.com/PalindromicBreadLoaf/dekopon) `b83657c8e13c55a15c1c73c39fa36b9ba17f5ec2`, needs [deko3d-ex](https://github.com/PalindromicBreadLoaf/deko3d-ex) `9a8cfa38845422f7261271b245562e07e605c17d`, [libnx-dlink](https://github.com/PalindromicBreadLoaf/libnx-dlink) branch `TLS-support` `32853aa62700701073c926d5e250a01e0fbfbbb7` and [libuamrt](https://github.com/PalindromicBreadLoaf/libuamrt) `a552d158237ccfff98883801e1a335db3e269923` with Mesa `mesa-26.3.0`
 - [ARMSX2-NX](https://github.com/PalindromicBreadLoaf/ARMSX2-NX) `902c7c17e3a3ddc5384157d345f919c31148986b`, needs `uam` `c0d76aa9107d67edcd35a1b717ace87ee7939c68`
-- [Cemu-nx](https://github.com/NaGaa95/Cemu-nx) `1ea763e1965ca86d7f4a215ddc710d1f58524104`
+- [Cemu-nx](https://github.com/NaGaa95/Cemu-nx) `1ea763e1965ca86d7f4a215ddc710d1f58524104`, needs [deko3d](https://github.com/devkitPro/deko3d) `373bfd43d8b2d805fa2eb7d406dbb823032df958` as `deko3d-cemu`
 
 After building `games.vxdb`, add the arcade names: `python3 tools/add_arcade_names.py --help`.
 

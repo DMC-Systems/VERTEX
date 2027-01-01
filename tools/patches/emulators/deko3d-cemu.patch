@@ -1,0 +1,63 @@
+diff --git a/include/deko3d.h b/include/deko3d.h
+index a83874c..75055e3 100644
+--- a/include/deko3d.h
++++ b/include/deko3d.h
+@@ -1237,6 +1237,7 @@ DK_CONSTEXPR uint64_t dkTimestampToNs(uint64_t ts);
+ DK_CONSTEXPR uint64_t dkNsToTimestamp(uint64_t ns);
+ 
+ DkMemBlock dkMemBlockCreate(DkMemBlockMaker const* maker);
++DkMemBlock dkMemBlockTryCreate(DkMemBlockMaker const* maker);
+ void dkMemBlockDestroy(DkMemBlock obj);
+ void* dkMemBlockGetCpuAddr(DkMemBlock obj);
+ DkGpuAddr dkMemBlockGetGpuAddr(DkMemBlock obj);
+diff --git a/include/deko3d.hpp b/include/deko3d.hpp
+index 6a1f376..617838b 100644
+--- a/include/deko3d.hpp
++++ b/include/deko3d.hpp
+@@ -325,6 +325,7 @@ namespace dk
+ 		MemBlockMaker& setFlags(uint32_t flags) noexcept { this->flags = flags; return *this; }
+ 		MemBlockMaker& setStorage(void* storage) noexcept { this->storage = storage; return *this; }
+ 		MemBlock create() const;
++		MemBlock tryCreate() const;
+ 	};
+ 
+ 	struct CmdBufMaker : public ::DkCmdBufMaker
+@@ -581,6 +582,11 @@ namespace dk
+ 		return ::dkDeviceGetCurrentTimestampInNs(*this);
+ 	}
+ 
++	inline MemBlock MemBlockMaker::tryCreate() const
++	{
++		return MemBlock{::dkMemBlockTryCreate(this)};
++	}
++
+ 	inline MemBlock MemBlockMaker::create() const
+ 	{
+ 		return MemBlock{::dkMemBlockCreate(this)};
+diff --git a/source/dk_memblock.cpp b/source/dk_memblock.cpp
+index 2bc2263..1252f57 100644
+--- a/source/dk_memblock.cpp
++++ b/source/dk_memblock.cpp
+@@ -170,6 +170,22 @@ DkMemBlock dkMemBlockCreate(DkMemBlockMaker const* maker)
+ 	return obj;
+ }
+ 
++// VERTEX: returns null when there is no memory instead of ending the program.
++DkMemBlock dkMemBlockTryCreate(DkMemBlockMaker const* maker)
++{
++	DK_ENTRYPOINT(maker->device);
++	DK_DEBUG_SIZE_ALIGN(maker->size, DK_MEMBLOCK_ALIGNMENT);
++	DK_DEBUG_DATA_ALIGN(maker->storage, DK_MEMBLOCK_ALIGNMENT);
++
++	DkMemBlock obj = new(maker->device) MemBlock(maker->device);
++	if (obj->initialize(maker->flags, maker->storage, maker->size) != DkResult_Success)
++	{
++		delete obj;
++		return nullptr;
++	}
++	return obj;
++}
++
+ void dkMemBlockDestroy(DkMemBlock obj)
+ {
+ 	DK_ENTRYPOINT(obj);

@@ -34,7 +34,12 @@ for n in ${*:-yabasanshiro nezumiiruka yadokari uamrt dekopon cemu}; do
       -DDEKO3D_EX_ROOT="$W/deko3d-ex" -DDLINK_ROOT="$W/libnx-dlink" -DUAMRT_ROOT="$W/libuamrt"
     cmake --build dekopon/build/switch --target citra_switch_nro; f=$(find dekopon/build/switch -name dekopon.nro) ;;
   cemu)
-    (cd Cemu-nx && bash dist/switch/deps/build_boost.sh && CEMU_SWITCH_DEKO3D_RUNTIME=ON SWITCH_BUILD_DIR=build_switch_deko CEMU_RUNTIME_OUTPUT_DIR="$PWD/build_switch_deko/bin" bash dist/switch/build.sh)
+    # Cemu-nx expects an unpublished deko3d.  The patch brings back its own
+    # workarounds for the public one; deko3d-cemu adds dkMemBlockTryCreate().
+    make -C deko3d-cemu
+    (cd Cemu-nx && bash dist/switch/deps/build_boost.sh && cmake -S . -B build_switch_deko -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/Toolchain-Switch.cmake" \
+      -DCMAKE_BUILD_TYPE=Release -DCEMU_SWITCH_DEKO3D_RUNTIME=ON -DCEMU_RUNTIME_OUTPUT_DIR="$PWD/build_switch_deko/bin" -DENABLE_OPENGL=ON -DENABLE_VULKAN=ON \
+      -DDEKO3D_INCLUDE_DIR="$W/deko3d-cemu/include" -DDEKO3D_LIBRARY="$W/deko3d-cemu/lib/libdeko3d.a" && cmake --build build_switch_deko --target CemuNro)
     f=Cemu-nx/build_switch_deko/bin/cemu_core.nro ;;
   *) echo "unknown emulator $n"; exit 1 ;;
   esac

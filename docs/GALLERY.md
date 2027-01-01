@@ -43,3 +43,9 @@ Quick settings, screenshot and power.
 Games and emulators, with the switch for internal games.
 
 ![Settings](screenshots/07-settings.png)
+
+## Software update
+
+A new version with its notes, installed with one button.
+
+![Software update](screenshots/08-update.png)
