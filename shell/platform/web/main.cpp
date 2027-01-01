@@ -42,7 +42,7 @@ void seed() {
         if (x.launches) { t.seconds = uint64_t(x.hours) * 3600; t.launches = uint32_t(x.launches); t.last_played = time(nullptr) - x.days * 86400; }
     }
     prof.save();
-    for (auto &i : all_platforms()) if (*i.core) write_file_atomic(p.cores() + "/" + i.core + "_libretro_libnx.nro", "sample");
+    for (auto &i : all_platforms()) if (*i.core) write_file_atomic(emulator(i) ? p.emulators() + "/" + i.core + ".nro" : p.cores() + "/" + i.core + "_libretro_libnx.nro", "sample");
 }
 
 void close_app() { if (g_app) { g_app->stop(); g_app.reset(); } }

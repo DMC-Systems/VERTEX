@@ -309,7 +309,7 @@ void App::draw_boot(double now, int w, int h) {
     bool data = loaded_;
     if (data) {
         // Last real step: the artwork of the first screen.
-        if (!seen_rev_) { requery(); queue_covers(); if (auto u = sys_.last_user(); !u.empty() && !sys_.cold_start() && std::any_of(users_.begin(), users_.end(), [&](auto &x) { return x.id == u; })) select_user(u); }
+        if (!seen_rev_) { requery(); queue_covers(); if (auto u = !return_user_.empty() ? return_user_ : sys_.last_user(); !u.empty() && !sys_.cold_start() && (u == "guest" || std::any_of(users_.begin(), users_.end(), [&](auto &x) { return x.id == u; }))) select_user(u); }
         size_t n = std::min<size_t>(recent_.size(), 5), done = 0;
         for (size_t i = 0; i < n; i++) { auto k = cover_key(recent_[i]); if (k.empty()) { done++; continue; } auto &a = tex_.get(k); done += a.ready || a.failed; }
         for (auto &u : users_) tex_.get("user:" + u.id);
@@ -475,13 +475,13 @@ void App::draw_home() {
     float cx = 180;
     chip(cx, ty - 24, info(g.platform).short_name, light());
     cx += g_.measure(S, 21, info(g.platform).short_name) + 46;
-    std::string meta = suspended_ && g.title_id == suspended_ ? L("Läuft im Hintergrund", "Running in the background") : "";
+    std::string meta = running(g) ? L("Läuft im Hintergrund", "Running in the background") : "";
     if (meta.empty() && profile_) { auto &s = profile_->stats(g.id); meta = s.last_played ? when(s.last_played) + "  •  " + play_time(s.seconds) : g.genre.empty() ? L("Noch nicht gespielt", "Not played yet") : g.genre; }
     g_.text(M, 26, cx, ty + 3, meta, kDim.mix(kText, .4f));
     g_.set_opacity(enter_);
     g_.border(hero, 32, 2, light(.42f), accent(.32f));
     ui_.default_focus(hash_id("h-play"));
-    bool running = suspended_ && g.title_id == suspended_;
+    bool running = this->running(g);
     auto gid = g.id;
     if (button("h-play", {180, 588, 290, 86}, running ? L("Fortsetzen", "Resume") : L("Spielen", "Play"), 0, true, false, true)) { play(gid); return; }
     if (button("h-info", {498, 588, 240, 86}, "Details", icon::info_)) { open_details(gid); return; }
@@ -495,7 +495,7 @@ void App::draw_home() {
         r = r.grow(5 * it.t - 5 * it.press);
         cover(recent_[i], r, 22, 1, false, true);
         if (cover_key(recent_[i]).empty()) g_.text_in(S, 27, {r.x + 20, r.y, r.w - 40, r.h}, recent_[i].title, kText, Align::Center);
-        if (suspended_ && recent_[i].title_id == suspended_) { g_.fill({r.x + 14, r.y + 14, 44, 44}, 22, {0, 0, 0, .65f}); g_.icon(icon::play_, r.x + 37, r.y + 36, 24, kGood); }
+        if (this->running(recent_[i])) { g_.fill({r.x + 14, r.y + 14, 44, 44}, 22, {0, 0, 0, .65f}); g_.icon(icon::play_, r.x + 37, r.y + 36, 24, kGood); }
         focus_frame(r, 22, it.t);
         if (it.clicked) { snd(1); auto t = recent_[i].id; if (ui_.using_touch()) open_details(t); else play(t); return; }
         x += tw + 26;
@@ -633,17 +633,19 @@ void App::draw_details() {
         auto &pi = info(g->platform);
         if (g->native()) desc = (g->publisher.empty() ? "" : std::string(L("Von ", "By ")) + g->publisher + ". ") + (g->version.empty() ? "" : std::string("Version ") + g->version + ". ") + (g->dlc_count ? std::to_string(g->dlc_count) + (g->dlc_count == 1 ? L(" Zusatzinhalt installiert.", " add-on installed.") : L(" Zusatzinhalte installiert.", " add-ons installed.")) : "");
         else if (pi.support == Support::Recognised) desc = L("Dieses System wird erkannt, ein Emulator ist in dieser Version noch nicht enthalten.", "This system is recognised, but this release does not include an emulator for it yet.");
+        else if (pi.support == Support::Experimental && g->developer.empty()) desc = L("Experimentell: ", "Experimental: ") + std::string(emulator(pi) ? emulator(pi)->title : pi.core) + L(" läuft auf der Switch V1 nicht mit jedem Spiel in voller Geschwindigkeit.", " does not run every game at full speed on a Switch V1.");
         else desc = (g->developer.empty() ? "" : std::string(L("Entwickelt von ", "Developed by ")) + g->developer + ". ") + (g->players > 1 ? de_ ? "Für bis zu " + std::to_string(g->players) + " Spieler. " : "Up to " + std::to_string(g->players) + " players. " : "") + (settings_.auto_save_state ? L("Der letzte Stand wird automatisch geladen.", "The last state loads automatically.") : "");
     }
     for (auto &l : g_.wrap(M, 27, desc, 740, 3)) { g_.text(M, 27, x, y, l, kDim); y += 40; }
 
     PlayStats none;
     auto &s = profile_ ? profile_->stats(g->id) : none;
-    bool running = suspended_ && g->title_id == suspended_;
+    bool running = this->running(*g);
     ui_.default_focus(hash_id("d-play"));
     if (button("d-play", {kLeftX, 640, 560, 106}, running ? L("Fortsetzen", "Resume") : L("Spielen", "Play"), icon::play_, true)) { play(g->id); return; }
     if (button("d-opt", {kLeftX + 592, 640, 480, 106}, L("Spieloptionen", "Game options"), icon::settings_)) {
         if (g->native()) game_menu(*g);
+        else if (emulator(info(g->platform))) message(L("Spieloptionen", "Game options"), std::string(emulator(info(g->platform))->title) + L(" hat ein eigenes Menü mit allen Einstellungen. Es öffnet sich im laufenden Spiel. Spielstände liegen im Ordner dieses Emulators und gelten für alle Profile.", " has its own menu with all settings. It opens inside the running game. Saves stay in this emulator's folder and are shared by all profiles."));
         else { sheet_ = true; sheet_title_ = L("Spieloptionen", "Game options"); sheet_rows_ = [this] { return emulation_rows(); }; ui_.clear_focus(20); }
     }
     if (icon_button("d-fav", {kLeftX + 1104, 640, 116, 106}, icon::star_, s.favorite)) { s.favorite = !s.favorite; profile_->save(); toast(s.favorite ? L("Zu Favoriten hinzugefügt", "Added to favourites") : L("Aus Favoriten entfernt", "Removed from favourites"), icon::star_); }
@@ -1025,11 +1027,12 @@ std::vector<Row> App::settings_rows(SettingsPage p) {
     default:
         tog(L("Spiele vom internen Speicher anzeigen", "Show games on the internal storage"), settings_.show_internal_games, 9, [this] { settings_.show_internal_games = !settings_.show_internal_games; save_settings(); set_native(); refresh_stats(); requery(); }, L("Ausgeblendete Spiele und ihre Spielstände bleiben unverändert installiert", "Hidden games and their saves stay installed and unchanged"));
         for (auto &r : emulation_rows()) v.push_back(r);
+        tog(L("Nintendo DS beschleunigen", "Speed up Nintendo DS"), settings_.nds_turbo, 1, [this] { settings_.nds_turbo = !settings_.nds_turbo; save_settings(); }, L("Experimentell. Ausschalten, wenn DS-Spiele abstürzen", "Experimental. Turn off if DS games crash"));
         for (auto &i : all_platforms()) {
             if (i.id == Platform::Unknown) continue;
             std::string bios;
-            if (*i.bios) { std::string l = i.bios; bool have = false; for (size_t a = 0; a <= l.size();) { auto e = l.find(',', a); if (e == l.npos) e = l.size(); have |= exists(paths_.bios() + "/" + l.substr(a, e - a)); a = e + 1; } bios = have ? L("BIOS vorhanden", "BIOS present") : i.bios_required ? L("BIOS fehlt: ", "BIOS missing: ") + l : L("BIOS optional: ", "BIOS optional: ") + l; }
-            inf(i.name, i.support == Support::Native ? L("Direkt auf Horizon", "Native on Horizon") : i.support == Support::CoreBuilt ? L("Emulator enthalten", "Emulator included") : L("Noch nicht unterstützt", "Not supported yet"), 2, bios);
+            if (*i.bios) { std::string l = i.id == Platform::PS2 ? "ps2/*.bin" : i.bios; bios = !find_bios(paths_, i).empty() ? L("BIOS vorhanden", "BIOS present") : i.bios_required ? L("BIOS fehlt: ", "BIOS missing: ") + l : L("BIOS optional: ", "BIOS optional: ") + l; }
+            inf(i.name, i.support == Support::Native ? L("Direkt auf Horizon", "Native on Horizon") : i.support == Support::CoreBuilt ? L("Emulator enthalten", "Emulator included") : i.support == Support::Experimental ? L("Experimentell", "Experimental") : L("Noch nicht unterstützt", "Not supported yet"), 2, bios);
         }
     }
     return v;

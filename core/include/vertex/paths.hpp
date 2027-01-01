@@ -13,6 +13,8 @@ struct Paths {
     std::string incoming() const { return root + "/incoming"; }
     std::string saves() const { return root + "/saves"; }
     std::string cores() const { return root + "/cores"; }
+    std::string emulators() const { return root + "/emulators"; }
+    std::string card() const { return root.substr(0, root.rfind('/')); }   // where /switch lies
     std::string state() const { return root + "/state"; }
     std::string config() const { return root + "/config"; }
     std::string profiles() const { return root + "/profiles"; }

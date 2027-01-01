@@ -92,6 +92,37 @@ int main(int argc, char **argv) {
         r.press(kA); r.step(60);
         CHECK(r.sys.last_launch == "resume");
     }
+    {   // Big emulators borrow the process of an installed title
+        Paths p{root + "/vertex"};
+        make_dirs(p.games() + "/n64"); write_file_atomic(p.games() + "/n64/Big.z64", "x"); make_dirs(p.games() + "/3ds"); write_file_atomic(p.games() + "/3ds/Cube.3ds", "x");
+        write_file_atomic(p.cores() + "/mupen64plus_next_libretro_libnx.nro", "x"); make_dirs(p.emulators()); write_file_atomic(p.emulators() + "/dekopon.nro", "x");
+        auto before = std::string(); read_file(p.library_file(), before);
+        write_file_atomic(p.library_file(), R"({"version":1,"games":[{"id":"n64-1","title":"Big","platform":"n64","file":"n64/Big.z64"},{"id":"3ds-1","title":"Cube","platform":"3ds","file":"3ds/Cube.3ds"}]})");
+        auto some = [&](MockSystem &s) { games(s); s.native[0].title_id = 0x0100152000022000; s.cold = false; s.user = s.list[0].id; };
+        {
+            Rig r(gl, g, assets, root, some); r.boot(Screen::Home);
+            r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60);
+            CHECK(!r.alive && r.sys.last_launch == "app:" + p.cores() + "/mupen64plus_next_libretro_libnx.nro");
+            CHECK(r.sys.last_hosts.size() > 1 && r.sys.last_hosts.back() == 0x0100152000022000 && r.sys.last_host_user == r.sys.list[0].id);
+        }
+        {   // paused with HOME: the same game resumes, another one asks first
+            Rig r(gl, g, assets, root, [&](MockSystem &s) { some(s); s.paused = System::kEmulator; s.paused_args = "\"x.nro\" -c \"y\" \"" + p.games() + "/n64/Big.z64\""; });
+            r.boot(Screen::Home);
+            r.app.test_details("3ds-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive && r.sys.last_launch.empty()); r.press(kB); r.step(10);
+            r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60); CHECK(!r.alive && r.sys.last_launch == "resume"); CHECK(exists(p.state() + "/session.json"));
+        }
+        {   // no title installed: nothing starts behind the user's back
+            Rig r(gl, g, assets, root, [&](MockSystem &s) { s.cold = false; s.user = s.list[0].id; }); r.boot(Screen::Home);
+            r.app.test_details("3ds-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive && r.sys.last_launch.empty()); r.press(kA); r.step(10);
+            r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive); r.press(kA); r.step(60); CHECK(!r.alive && r.sys.last_launch == p.cores() + "/mupen64plus_next_libretro_libnx.nro");
+        }
+        {   // a guest comes back as a guest, and only lends a console profile for the start
+            write_file_atomic(p.state() + "/session.json", R"({"game":"n64-1","profile":"guest","started":1})");
+            Rig r(gl, g, assets, root, some); r.boot(Screen::Home);
+            r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60); CHECK(!r.alive && r.sys.last_argv.find("retroarch.cfg") != std::string::npos); std::string cfg; read_file(p.state() + "/retroarch.cfg", cfg); CHECK(cfg.find("/saves/guest/") != std::string::npos);
+        }
+        write_file_atomic(p.library_file(), before); remove_tree(p.state() + "/session.json");
+    }
     {   // Guest mode never starts a native game with somebody's saves
         Rig r(gl, g, assets, root, [&](MockSystem &s) { games(s); });
         r.boot(Screen::Login);

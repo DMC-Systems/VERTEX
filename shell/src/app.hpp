@@ -126,7 +126,8 @@ private:
     // actions
     void select_user(const std::string &id);
     void play(const std::string &game_id);
-    void do_play(const std::string &game_id);
+    void do_play(const std::string &game_id, bool applet = false);
+    bool close_running();
     void run_homebrew(const Homebrew &h);
     void leave(std::function<bool(std::string &)> fn, const std::string &art);
     void open_external(External e);
@@ -183,6 +184,10 @@ private:
     std::string user_;                          // profile id, "guest" for the guest mode
     std::vector<Homebrew> homebrew_;
     uint64_t suspended_ = 0;
+    std::string suspended_game_;                // library id of a paused emulator game, "" if unknown
+    std::string return_user_;                   // profile of the session that just ended
+    bool running(const Game &g) const { return suspended_ && (g.native() ? g.title_id == suspended_ : g.id == suspended_game_); }
+    std::vector<uint64_t> host_titles() const;
     Status st_; Storage storage_; SystemInfo info_; std::vector<Controller> pads_;
     double next_status_ = 0, next_slow_ = 0;
     uint64_t seen_rev_ = 0;

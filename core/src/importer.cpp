@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include <vertex/importer.hpp>
+#include <vertex/launch.hpp>
 #include <vertex/util.hpp>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <zlib.h>
 
 namespace vertex {
 
@@ -54,6 +56,11 @@ bool GameDb::lookup(Platform p, uint32_t crc, DbEntry &out) const {
     return found;
 }
 
+bool GameDb::lookup_set(Platform p, const std::string &set, DbEntry &out) const {
+    auto n = lower(set);
+    return lookup(p, uint32_t(::crc32(0, reinterpret_cast<const unsigned char *>(n.data()), uInt(n.size()))), out);
+}
+
 bool is_known_bios(const std::string &name) {
     auto n = lower(name);
     for (auto &i : all_platforms()) {
@@ -66,9 +73,27 @@ bool is_known_bios(const std::string &name) {
             p = e + 1;
         }
     }
-    static const char *const extra[] = {"disksys.rom", "gba_bios.bin", "gb_bios.bin", "gbc_bios.bin", "syscard1.pce", "syscard2.pce", "bios_md.bin"};
+    static const char *const extra[] = {"disksys.rom", "gba_bios.bin", "gb_bios.bin", "gbc_bios.bin", "syscard1.pce", "syscard2.pce", "bios_md.bin",
+        // arcade boards
+        "pgm.zip", "isgsm.zip", "skns.zip", "decocass.zip", "bubsys.zip", "cchip.zip", "midssio.zip", "nmk004.zip", "ym2608.zip", "atarisy1.zip", "konamigx.zip",
+        "namcoc69.zip", "namcoc70.zip", "namcoc75.zip", "namcoc76.zip", "systemy2.zip", "coh1000a.zip", "coh1000c.zip", "coh1000t.zip", "coh1000w.zip", "coh1001l.zip",
+        "coh1002e.zip", "coh1002m.zip", "coh1002t.zip", "coh1002v.zip", "coh3002c.zip", "coh3002t.zip"};
     for (auto e : extra) if (n == e) return true;
     return false;
+}
+
+// A PlayStation 2 BIOS carries a directory of its modules, whatever the file is called.
+static bool is_ps2_bios(const std::string &path) {
+    auto size = file_size(path);
+    if (size != (4 << 20) && size != (8 << 20)) return false;
+    std::string d;
+    FILE *f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    d.resize(1 << 20);
+    d.resize(fread(d.data(), 1, d.size(), f));
+    fclose(f);
+    auto reset = d.find(std::string("RESET\0\0\0\0\0", 10));
+    return reset != d.npos && d.compare(reset + 16, 6, "ROMDIR") == 0;
 }
 
 // Moves across FAT without replacing anything that is already there.
@@ -86,7 +111,8 @@ ImportResult Importer::register_game(Game g, const Identification &id) {
     ImportResult r;
     r.ident = id;
     DbEntry e;
-    if (db_.lookup(g.platform, g.crc32, e)) {
+    bool set = info(g.platform).vendor == std::string("Arcade");
+    if (set ? db_.lookup_set(g.platform, stem(g.file), e) : db_.lookup(g.platform, g.crc32, e)) {
         g.region_name = e.name;
         g.title = display_title(e.name + ".x");
         g.genre = e.genre; g.developer = e.developer; g.year = e.year; g.players = e.players;
@@ -109,20 +135,26 @@ ImportResult Importer::import_file(const std::string &tmp, const std::string &or
     if (name.empty()) { r.error = "invalid_name"; return r; }
     const auto &paths = lib_.paths();
 
-    if (is_known_bios(name)) {
+    if (bool ps2 = is_ps2_bios(tmp); ps2 || is_known_bios(name)) {
+        auto to = paths.bios() + "/" + name;
+        if (ps2) to = bios_path(paths, info(Platform::PS2), name);
         // Cores expect the documented spelling, e.g. bios_CD_E.bin.
         for (auto &i : all_platforms()) {
             std::string l = i.bios;
             auto p = lower(l).find(lower(name));
-            if (p != l.npos) name = l.substr(p, name.size());
+            if (!ps2 && p != l.npos) to = bios_path(paths, i, l.substr(p, name.size()));
         }
-        if (exists(paths.bios() + "/" + name)) { r.status = ImportStatus::Duplicate; r.error = "bios_exists"; return r; }
-        if (!move_new(tmp, paths.bios() + "/" + name)) { r.error = "write_failed"; return r; }
+        make_dirs(to.substr(0, to.rfind('/')));
+        if (exists(to)) { r.status = ImportStatus::Duplicate; r.error = "bios_exists"; return r; }
+        if (!move_new(tmp, to)) { r.error = "write_failed"; return r; }
         r.status = ImportStatus::BiosAdded;
         return r;
     }
 
     auto id = identify(tmp, name);
+    // A cartridge in the archive counts more than a file name that an arcade set uses too.
+    if (!id.by_content && extension(name) == "zip" && id.error != "unsafe_archive" && id.error != "damaged_archive")
+        for (auto p : {Platform::NeoGeo, Platform::Arcade}) if (DbEntry e; db_.lookup_set(p, stem(name), e)) { id = {}; id.platform = p; id.by_content = true; break; }
     r.ident = id;
     if (!id.error.empty() && forced == Platform::Unknown) { r.error = id.error; return r; }
     if (id.error == "unsafe_archive" || id.error == "damaged_archive") { r.error = id.error; return r; }
@@ -137,7 +169,11 @@ ImportResult Importer::import_file(const std::string &tmp, const std::string &or
 
     auto dir = paths.games() + "/" + info(p).key;
     if (!make_dirs(dir)) { r.error = "write_failed"; return r; }
-    name = unique_path(dir, name);
+    if (info(p).vendor == std::string("Arcade")) {
+        // The emulator finds a set by its exact file name.
+        name = lower(name);
+        if (exists(dir + "/" + name)) { r.status = ImportStatus::Duplicate; return r; }
+    } else name = unique_path(dir, name);
     if (!move_new(tmp, dir + "/" + name)) { r.error = "write_failed"; return r; }
     Game g;
     g.platform = p;

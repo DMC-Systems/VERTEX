@@ -40,6 +40,48 @@ std::string retroarch_config(const Paths &p, const Game &g, const Settings &s, c
     return c;
 }
 
+static std::vector<std::string> bios_names(const PlatformInfo &pi) {
+    std::vector<std::string> r;
+    std::string list = pi.bios;
+    for (size_t i = 0; i < list.size();) { auto e = list.find(',', i); if (e == list.npos) e = list.size(); r.push_back(list.substr(i, e - i)); i = e + 1; }
+    return r;
+}
+
+std::string bios_path(const Paths &p, const PlatformInfo &pi, const std::string &name) {
+    // Flycast reads <system>/dc, PlayStation 2 dumps have no fixed names.
+    bool own = pi.id == Platform::Dreamcast || pi.id == Platform::PS2;
+    return p.bios() + "/" + (own ? std::string(pi.key) + "/" : "") + name;
+}
+
+std::string find_bios(const Paths &p, const PlatformInfo &pi) {
+    for (auto &n : bios_names(pi)) if (auto f = bios_path(p, pi, n); exists(f)) return f;
+    auto first = [](const std::string &dir) -> std::string {
+        for (auto &n : list_dir(dir)) if (auto f = dir + "/" + n; !is_dir(f) && file_size(f) >= 512 * 1024) return f;
+        return "";
+    };
+    if (pi.id == Platform::PS2) if (auto f = first(p.bios() + "/ps2"); !f.empty()) return f;
+    if (auto *e = emulator(pi); e && *e->bios) return first(p.card() + "/" + e->data + "/" + e->bios);
+    return "";
+}
+
+// Stand-alone emulators look for BIOS files in their own folder. Files that
+// are already there stay as they are.
+static bool share_bios(const Paths &p, const PlatformInfo &pi, const Emulator &e) {
+    if (!*e.bios) return true;
+    auto to = p.card() + "/" + e.data + "/" + e.bios;
+    if (!make_dirs(to)) return false;
+    std::vector<std::string> from;
+    for (auto &n : bios_names(pi)) from.push_back(bios_path(p, pi, n));
+    if (pi.id == Platform::PS2) { from.clear(); for (auto &n : list_dir(p.bios() + "/ps2")) from.push_back(p.bios() + "/ps2/" + n); }
+    for (auto &f : from) {
+        auto dst = to + "/" + basename(f);
+        std::string data;
+        if (!exists(f) || is_dir(f) || exists(dst)) continue;
+        if (!read_file(f, data, 16u << 20) || !write_file_atomic(dst, data)) return false;
+    }
+    return true;
+}
+
 LaunchPlan plan_launch(const Paths &p, const Game &g, const Settings &s, const std::string &profile) {
     LaunchPlan r;
     auto fail = [&](LaunchError e, std::string d = "") { r.error = e; r.detail = std::move(d); return r; };
@@ -50,21 +92,22 @@ LaunchPlan plan_launch(const Paths &p, const Game &g, const Settings &s, const s
     }
     const auto &pi = info(g.platform);
     if (!*pi.core) return fail(LaunchError::NoCore, pi.name);
-    r.nro = p.cores() + "/" + pi.core + "_libretro_libnx.nro";
+    auto *emu = emulator(pi);
+    std::string core = pi.core;
+    if (pi.id == Platform::NDS && s.nds_turbo) core += "_jit";
+    r.nro = emu ? p.emulators() + "/" + core + ".nro" : p.cores() + "/" + core + "_libretro_libnx.nro";
+    r.application = needs_full_memory(pi);
+    r.standalone = emu != nullptr;
+    r.wide = emu && emu->wide;
     if (!exists(r.nro)) return fail(LaunchError::CoreMissing, basename(r.nro));
     auto rom = p.games() + "/" + g.file;
     if (!exists(rom)) return fail(LaunchError::RomMissing, g.file);
     if (rom.find('"') != rom.npos) return fail(LaunchError::RomMissing, g.file);
-    if (pi.bios_required) {
-        std::string list = pi.bios, any;
-        for (size_t i = 0; i < list.size();) {
-            auto e = list.find(',', i);
-            auto n = list.substr(i, e == list.npos ? e : e - i);
-            if (exists(p.bios() + "/" + n)) any = n;
-            if (e == list.npos) break;
-            i = e + 1;
-        }
-        if (any.empty()) return fail(LaunchError::BiosMissing, list);
+    if (pi.bios_required && find_bios(p, pi).empty()) return fail(LaunchError::BiosMissing, pi.id == Platform::PS2 ? "ps2/*.bin" : pi.bios);
+    if (emu) {
+        if (!share_bios(p, pi, *emu)) return fail(LaunchError::WriteFailed);
+        r.argv = "\"" + r.nro + "\" " + (*emu->option ? std::string(emu->option) + " " : "") + "\"" + rom + "\"";
+        return r;
     }
     if (!make_dirs(p.saves() + "/" + profile + "/" + pi.key + "/states")) return fail(LaunchError::WriteFailed);
     auto cfg = p.state() + "/retroarch.cfg";

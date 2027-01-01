@@ -20,6 +20,7 @@ struct Settings {
     bool integer_scale = false;
     bool show_fps = false;
     bool rewind = false;
+    bool nds_turbo = false;             // recompiling Nintendo DS core, faster but untested
     int aspect = 0;                     // 0 core provided, 1 full screen
 
     void load(const Paths &p);

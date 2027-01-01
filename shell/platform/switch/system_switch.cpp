@@ -71,7 +71,7 @@ size_t curl_write(char *p, size_t s, size_t n, void *u) {
 void SwitchSystem::cancel_network() { g_abort = true; }
 
 void SwitchSystem::init() {
-    suspended_ = st_.suspended_app_id;
+    suspended_ = st_.suspended_hb_target_ipt.IsValid() ? kEmulator : st_.suspended_app_id;
     lbl_ = R_SUCCEEDED(lblInitialize());
     audctl_ = R_SUCCEEDED(audctlInitialize());
     ts_ = R_SUCCEEDED(tsInitialize());
@@ -182,6 +182,7 @@ std::vector<Game> SwitchSystem::native_games(const std::function<void(int, int)>
             if (n < 64) break;
         }
         g.internal = on_nand && !elsewhere;
+        g.cartridge = !flag(NsExtApplicationViewFlag_HasMainContents);
         out.push_back(std::move(g));
     }
     return out;
@@ -357,6 +358,21 @@ bool SwitchSystem::launch_nro(const std::string &path, const std::string &argv, 
     // target_once: return to VERTEX afterwards instead of chain loading.
     auto t = std::make_unique<ul::loader::TargetInput>(ul::loader::TargetInput::Create(path, argv, true, std::string("")));
     Result rc = send(SystemMessage::LaunchHomebrewLibraryApplet, [&](Writer &w) { w.PushData(t.get(), sizeof *t); });
+    if (R_FAILED(rc)) { err = code(rc); return false; }
+    send(SystemMessage::TerminateMenu);
+    return true;
+}
+
+bool SwitchSystem::launch_application(const std::string &path, const std::string &argv, const std::vector<uint64_t> &hosts, const std::string &user, bool wide, std::string &err) {
+    if (path.size() >= ul::loader::NroPathSize || argv.size() >= ul::loader::NroArgvSize) { err = "path"; return false; }
+    AccountUid u;
+    if (!parse(user, u)) { err = "user"; return false; }
+    u64 host = 0; Result rc = 1;
+    for (auto id : hosts) if (R_SUCCEEDED(rc = nsCheckApplicationLaunchVersion(id))) { host = id; break; }
+    if (!host) { err = code(rc); return false; }
+    auto t = std::make_unique<ul::loader::TargetInput>(ul::loader::TargetInput::Create(path, argv, true, std::string("")));
+    rc = send(SystemMessage::SetSelectedUser, [&](Writer &w) { w.Push(u); });
+    if (R_SUCCEEDED(rc)) rc = send(SystemMessage::LaunchHomebrewApplication, [&](Writer &w) { w.PushData(t.get(), sizeof *t); w.Push(host); w.Push(u32(wide)); });
     if (R_FAILED(rc)) { err = code(rc); return false; }
     send(SystemMessage::TerminateMenu);
     return true;

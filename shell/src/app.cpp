@@ -62,9 +62,14 @@ void App::load() {
     progress_ = .75f;
     homebrew_ = scan_homebrew(paths_.root.substr(0, paths_.root.rfind('/')) + "/switch");
     suspended_ = sys_.suspended();
+    if (suspended_ == System::kEmulator) {
+        auto args = sys_.suspended_arguments();
+        for (auto &g : lib_.all()) if (!g.native() && args.find("\"" + paths_.games() + "/" + g.file + "\"") != args.npos) suspended_game_ = g.id;
+    }
     set_native();
     // An emulator session ended by coming back here.
     if (auto s = take_session(paths_)) {
+        return_user_ = s->profile;
         Profile p(paths_, s->profile);
         p.load();
         auto &t = p.stats(s->game);
@@ -151,7 +156,7 @@ void App::requery() {
     static const std::map<std::string, PlayStats> none;
     auto &stats = profile_ ? profile_->all() : none;
     recent_ = lib_.query({}, stats);
-    if (suspended_) if (auto it = std::find_if(recent_.begin(), recent_.end(), [&](auto &g) { return g.title_id == suspended_; }); it != recent_.end()) std::rotate(recent_.begin(), it, it + 1);
+    if (suspended_) if (auto it = std::find_if(recent_.begin(), recent_.end(), [&](auto &g) { return running(g); }); it != recent_.end()) std::rotate(recent_.begin(), it, it + 1);
     static const char *vendors[] = {"", "", "Switch", "Nintendo", "PlayStation", "Sega", "Arcade", "*"};
     Query q;
     q.search = search_; q.sort = sort_; q.favorites_only = vendor_ == 1;
@@ -250,24 +255,35 @@ void App::play(const std::string &id) {
     do_play(id);
 }
 
-void App::do_play(const std::string &id) {
+// Installed titles whose process can carry an emulator, best first. DMC
+// EXPANSION and other mods hang on Mario Kart 8 Deluxe, so it comes last.
+std::vector<uint64_t> App::host_titles() const {
+    auto v = native_all_;
+    std::erase_if(v, [](auto &g) { return !g.launchable; });
+    auto rank = [](const Game &g) { return (g.title_id == 0x0100152000022000ull) * 4 + g.cartridge * 2 + g.has_update; };
+    std::stable_sort(v.begin(), v.end(), [&](auto &a, auto &b) { return rank(a) < rank(b); });
+    std::vector<uint64_t> r;
+    for (auto &g : v) r.push_back(g.title_id);
+    return r;
+}
+
+void App::do_play(const std::string &id, bool applet) {
     auto g = lib_.find(id);
     if (!g) return;
-    if (suspended_ && g->title_id == suspended_) { leave([this](std::string &) { return sys_.resume(); }, cover_key(*g)); return; }
+    if (running(*g)) {
+        auto user = user_;
+        leave([this, id, user, native = g->native()](std::string &) {
+            if (!native) begin_session(paths_, {id, user, int64_t(time(nullptr))});
+            if (sys_.resume()) return true;
+            if (!native) take_session(paths_);
+            return false;
+        }, cover_key(*g));
+        return;
+    }
     if (g->native() && user_ == "guest") {
         ask({L("Profil nötig", "Profile required"), L("Switch-Spiele speichern in einem Benutzerprofil. Im Gastmodus würde VERTEX sonst fremde Spielstände verwenden.", "Switch games save to a user profile. In guest mode VERTEX would otherwise touch somebody else's saves."),
              {{L("Profil auswählen", "Choose profile"), [this] { go(Screen::Profiles); }, icon::user_, false}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::user_});
         return;
-    }
-    if (suspended_) {
-        auto s = lib_.all();
-        auto it = std::find_if(s.begin(), s.end(), [&](auto &x) { return x.title_id == suspended_; });
-        std::string name = it == s.end() ? L("Eine andere Software", "Another title") : it->title;
-        if (g->native()) {
-            ask({L("Laufendes Spiel schließen?", "Close the running game?"), name + L(" ist noch geöffnet. Nicht gespeicherter Fortschritt geht verloren.", " is still open. Unsaved progress will be lost."),
-                 {{L("Schließen und starten", "Close and start"), [this, id] { if (sys_.close_suspended()) { suspended_ = 0; do_play(id); } }, icon::play_, true}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});
-            return;
-        }
     }
     auto p = plan_launch(paths_, *g, settings_, user_);
     switch (p.error) {
@@ -279,15 +295,41 @@ void App::do_play(const std::string &id) {
     case LaunchError::BiosMissing: message(L("BIOS nötig", "BIOS required"), std::string(L("Für dieses System wird eine eigene BIOS-Datei unter /vertex/bios gebraucht. Eine davon genügt: ", "This system needs your own BIOS file in /vertex/bios. One of these is enough: ")) + p.detail); return;
     case LaunchError::WriteFailed: message(L("SD-Karte nicht beschreibbar", "SD card not writable"), L("Die Startkonfiguration konnte nicht geschrieben werden.", "The launch configuration could not be written.")); return;
     }
+    // The big emulators run in place of an installed title, with its memory.
+    bool full = p.application && !applet;
+    auto hosts = full ? host_titles() : std::vector<uint64_t>{};
+    std::string host_user = user_ != "guest" ? user_ : users_.empty() ? "" : users_[0].id;
+    if (full && (hosts.empty() || host_user.empty())) {
+        std::string why = L("Dieser Emulator braucht den Arbeitsspeicher eines richtigen Spiels. Horizon gibt ihn nur frei, wenn mindestens ein Switch-Spiel installiert ist oder eine Spielkarte steckt.", "This emulator needs the memory of a real game. Horizon only grants it if at least one Switch game is installed or a game card is inserted.");
+        if (p.standalone) { message(L("Switch-Spiel nötig", "Switch game required"), why); return; }
+        ask({L("Mit wenig Arbeitsspeicher starten?", "Start with little memory?"), why + L(" Ohne kann das Spiel abbrechen oder gar nicht starten.", " Without it the game may close or not start at all."),
+             {{L("Trotzdem starten", "Start anyway"), [this, id] { do_play(id, true); }, icon::play_, false}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});
+        return;
+    }
+    if (suspended_ && (g->native() || full)) {
+        std::string name;
+        for (auto &x : lib_.all()) if (running(x)) name = x.title;
+        if (name.empty()) name = suspended_ == System::kEmulator ? L("Ein Emulator", "An emulator") : L("Eine andere Software", "Another title");
+        ask({L("Laufendes Spiel schließen?", "Close the running game?"), name + L(" ist noch geöffnet. Nicht gespeicherter Fortschritt geht verloren.", " is still open. Unsaved progress will be lost."),
+             {{L("Schließen und starten", "Close and start"), [this, id] { if (close_running()) do_play(id); }, icon::play_, true}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});
+        return;
+    }
     if (profile_ && !g->native()) { auto &s = profile_->stats(id); s.launches++; s.last_played = time(nullptr); profile_->save(); }
     auto user = user_;
-    leave([this, p, id, user](std::string &err) {
+    leave([this, p, id, user, full, hosts, host_user](std::string &err) {
         if (p.native) return sys_.launch_native(p.title_id, user, err);
         begin_session(paths_, {id, user, int64_t(time(nullptr))});
-        if (sys_.launch_nro(p.nro, p.argv, err)) return true;
+        if (full ? sys_.launch_application(p.nro, p.argv, hosts, host_user, p.wide, err) : sys_.launch_nro(p.nro, p.argv, err)) return true;
         take_session(paths_);
         return false;
     }, cover_key(*g));
+}
+
+bool App::close_running() {
+    if (!sys_.close_suspended()) return false;
+    suspended_ = 0;
+    suspended_game_.clear();
+    return true;
 }
 
 void App::run_homebrew(const Homebrew &h) {
@@ -325,9 +367,8 @@ void App::game_menu(const Game &g) {
     if (!g.version.empty()) t += std::string("\nVersion ") + g.version;
     if (g.dlc_count) t += "\n" + std::to_string(g.dlc_count) + " DLC";
     d.text = t;
-    if (g.native()) {
-        if (suspended_ && suspended_ == g.title_id) d.options.push_back({L("Software schließen", "Close software"), [this] { if (sys_.close_suspended()) { suspended_ = 0; requery(); toast(L("Software geschlossen", "Software closed"), icon::check_); } }, icon::x_, true});
-    } else {
+    if (running(g)) d.options.push_back({L("Software schließen", "Close software"), [this] { if (close_running()) { requery(); toast(L("Software geschlossen", "Software closed"), icon::check_); } }, icon::x_, true});
+    if (!g.native()) {
         d.options.push_back({L("Umbenennen", "Rename"), [this, id] { auto c = lib_.find(id); if (c) keyboard(L("Spiel umbenennen", "Rename game"), c->title, [this, id](const std::string &s) { auto c2 = lib_.find(id); if (c2 && !s.empty()) { c2->title = s; c2->edited = true; lib_.upsert(*c2); } }); }, icon::pencil_, false});
         d.options.push_back({L("Cover neu suchen", "Search cover again"), [this, id] {
             if (!settings_.online_metadata) { message(L("Online-Cover sind aus", "Online covers are off"), L("Schalte sie unter Einstellungen, Spiele & Emulatoren ein.", "Enable them under Settings, Games & emulators.")); return; }

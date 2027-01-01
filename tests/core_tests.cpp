@@ -70,7 +70,9 @@ static void test_identify() {
     auto z = id("a.zip", zip({{"Game.gba", gba()}, {"read.txt", "hi"}})); CHECK(z.platform == Platform::GBA && z.crc32 == a.crc32 && z.inner_name == "Game.gba");
     CHECK(id("a.zip", zip({{"../../evil.gba", gba()}})).error == "unsafe_archive"); CHECK(id("a.zip", zip({{"/abs.gba", gba()}})).error == "unsafe_archive"); CHECK(id("a.zip", zip({{"x\\..\\..\\y.gba", gba()}})).error == "unsafe_archive");
     CHECK(id("a.zip", zip({{"bomb.gba", S(1000, 0)}}, true)).error == "unsafe_archive"); CHECK(id("a.zip", zip({{"1.gb", gb(false)}, {"2.gb", gb(true)}})).error == "multiple_roms_in_archive");
-    CHECK(id("a.zip", zip({{"201-p1.p1", "a"}, {"201-c1.c1", "b"}})).platform == Platform::Arcade);
+    CHECK(id("a.zip", zip({{"201-p1.p1", "a"}, {"201-c1.c1", "b"}})).platform == Platform::NeoGeo); CHECK(id("a.zip", zip({{"epr-1.6b", "a"}, {"mpr-2.11", "b"}})).platform == Platform::Arcade);
+    CHECK(id("a.wux", "WUX0" + S(200, 0)).platform == Platform::WiiU); CHECK(id("a.wua", S(400, 1) + S("\x16\x9f\x52\xd6", 4)).platform == Platform::WiiU); CHECK(id("a.cdi", S(2 << 20, 5)).platform == Platform::Dreamcast);
+    CHECK(id("a.gcz", S("\x01\xc0\x0b\xb1\0\0\0\0", 8) + S(200, 0)).platform == Platform::GameCube); CHECK(id("a.cia", S("\x20\x20\0\0\0\0", 6) + S(5000, 0)).error == "cia_unsupported");
     // Truncations and random damage must never crash (run under ASan/UBSan).
     std::vector<S> seeds{gb(true), gba(), snes(true), iso("PLAYSTATION", "BOOT = cdrom:\\A", true), iso("PSP GAME", ""), zip({{"Game.gba", gba()}}), pfs0("0100000000010000000000000000000b.tik"), S("\0PBP", 4) + S(300, 1), "CISO" + S(300, 2)};
     uint32_t rng = 1; auto next = [&] { rng = rng * 1664525 + 1013904223; return rng >> 8; };
@@ -110,7 +112,20 @@ static void test_library() {
     Settings st; CHECK(plan_launch(p, *g, st, "u1").error == LaunchError::CoreMissing); write_file_atomic(p.cores() + "/mgba_libretro_libnx.nro", "x"); auto lp = plan_launch(p, *g, st, "u1");
     CHECK(lp.error == LaunchError::None && lp.argv.find("My Game, The (Europe).gba\"") != S::npos && exists(p.state() + "/retroarch.cfg")); CHECK(plan_launch(p, n, st, "u1").native);
     Game cd = *dg; cd.platform = Platform::SegaCD; write_file_atomic(p.cores() + "/genesis_plus_gx_libretro_libnx.nro", "x"); CHECK(plan_launch(p, cd, st, "u1").error == LaunchError::None); remove_tree(p.bios() + "/bios_CD_E.bin"); CHECK(plan_launch(p, cd, st, "u1").error == LaunchError::BiosMissing);
-    Game no = *g; no.platform = Platform::Wii; CHECK(plan_launch(p, no, st, "u1").error == LaunchError::NoCore);
+    // emulators with their own folder next to /vertex
+    Game wii = *g; wii.platform = Platform::WiiU; CHECK(plan_launch(p, wii, st, "u1").error == LaunchError::CoreMissing); make_dirs(p.emulators());
+    for (auto n : {"cemu", "yadokari", "yabasanshiro"}) write_file_atomic(p.emulators() + "/" + n + ".nro", "x");
+    auto wp = plan_launch(p, wii, st, "u1"); CHECK(wp.error == LaunchError::None && wp.application && wp.standalone && wp.wide && wp.argv.find("cemu.nro\" -g \"") != S::npos);
+    Game sat = *g; sat.platform = Platform::Saturn; CHECK(plan_launch(p, sat, st, "u1").error == LaunchError::BiosMissing); CHECK(imp.import_file(put("b1", S(1000, 1)), "SEGA_101.bin").status == ImportStatus::BiosAdded);
+    auto sp = plan_launch(p, sat, st, "u1"); CHECK(sp.error == LaunchError::None && !sp.wide && sp.argv.find("\" --game \"") != S::npos && exists(tmp + "/switch/yabasanshiro/bios/sega_101.bin"));
+    S rom0(4 << 20, 0); poke(rom0, 0x2700, S("RESET\0\0\0\0\0", 10)); poke(rom0, 0x2710, "ROMDIR"); Game p2 = *g; p2.platform = Platform::PS2; CHECK(plan_launch(p, p2, st, "u1").error == LaunchError::BiosMissing);
+    CHECK(imp.import_file(put("b2", rom0), "my ps2.bin").status == ImportStatus::BiosAdded); CHECK(exists(p.bios() + "/ps2/my ps2.bin")); CHECK(plan_launch(p, p2, st, "u1").error == LaunchError::None && exists(tmp + "/switch/yadokari/bios/my ps2.bin"));
+    CHECK(imp.import_file(put("b3", "x"), "dc_boot.bin").status == ImportStatus::BiosAdded && exists(p.bios() + "/dc/dc_boot.bin"));
+    Game ds = *g; ds.platform = Platform::NDS; write_file_atomic(p.cores() + "/melonds_libretro_libnx.nro", "x"); auto np = plan_launch(p, ds, st, "u1"); CHECK(np.error == LaunchError::None && np.application && !np.standalone); st.nds_turbo = true; CHECK(plan_launch(p, ds, st, "u1").error == LaunchError::CoreMissing);
+    // every system but the unknown one has an emulator, and every emulator name is used
+    for (auto &i : all_platforms()) CHECK(i.id == Platform::Unknown || i.id == Platform::Switch || *i.core); for (size_t i = 0; i < all_platforms().size(); i++) CHECK(size_t(all_platforms()[i].id) == i);
+    // arcade sets keep their name
+    auto az = zip({{"201-p1.p1", "a"}, {"201-c1.c1", "b"}}); auto ar = imp.import_file(put("z1", az), "MSLUG.zip"); CHECK(ar.status == ImportStatus::Added && exists(p.games() + "/neogeo/mslug.zip")); CHECK(imp.import_file(put("z2", az), "mslug.zip").status == ImportStatus::Duplicate);
     CHECK(l.remove(d.game_id) && !exists(p.games() + "/ps1/Disc") && exists(p.games() + "/ps1")); CHECK(l.remove(g->id) && !exists(p.games() + "/gba/My Game, The (Europe).gba") && exists(p.games() + "/gba"));
     CHECK(begin_session(p, {"a", "b", 7})); auto ss = take_session(p); CHECK(ss && ss->game == "a" && ss->started == 7); CHECK(!take_session(p));
     st.crt_filter = true; st.accent = 0x123456; CHECK(st.save(p)); Settings st2; st2.load(p); CHECK(st2.crt_filter && st2.accent == 0x123456);
@@ -165,6 +180,11 @@ static void test_server() {
 static void test_db(const char *path) {
     GameDb db; DbEntry e; if (!db.open(path)) { printf("  (game database not built, skipped)\n"); return; }
     CHECK(db.size() > 10000); CHECK(db.lookup(Platform::GB, 0x46DF91AD, e) && e.name == "Tetris (World) (Rev 1)" && e.year == 1989 && e.genre == "Puzzle"); CHECK(!db.lookup(Platform::SNES, 0x46DF91AD, e)); CHECK(!db.lookup(Platform::GB, 0x12345678, e));
+    CHECK(db.lookup_set(Platform::NeoGeo, "mslug", e) && e.name == "Metal Slug - Super Vehicle-001" && e.year == 1996 && e.developer == "Nazca"); CHECK(db.lookup_set(Platform::Arcade, "sf2", e)); CHECK(!db.lookup_set(Platform::Arcade, "mslug", e));
+    // The name of an arcade set wins over the chip names in it, a cartridge in the archive wins over both.
+    Paths p{tmp + "/adb"}; CHECK(p.create()); Library l(p); l.load(); Importer imp(l, db);
+    auto r = imp.import_file(put("s1", zip({{"a.bin", "1"}, {"b.bin", "2"}})), "sf2.zip"); auto g = l.find(r.game_id); CHECK(r.status == ImportStatus::Added && g && g->platform == Platform::Arcade && g->title.starts_with("Street Fighter II"));
+    CHECK(imp.import_file(put("s2", zip({{"Tetris.gb", gb(false)}})), "tetris.zip").ident.platform == Platform::GB);
 }
 
 int main(int argc, char **argv) {

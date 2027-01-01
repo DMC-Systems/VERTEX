@@ -127,7 +127,7 @@ uint64_t cartridge(Source &s, const std::string &ext, Identification &r) {
         return 0;
     }
     if (!memcmp(&h[0x100], "NCSD", 4) || !memcmp(&h[0x100], "NCCH", 4)) { set(r, Platform::N3DS); return 0; }
-    if (le32(h.data()) == 0x2020 && le16(&h[4]) == 0 && ext == "cia") { set(r, Platform::N3DS); return 0; }
+    if (le32(h.data()) == 0x2020 && le16(&h[4]) == 0 && ext == "cia") { r.error = "cia_unsupported"; return 0; }
 
     if (!memcmp(&h[0x100], "SEGA", 4) || !memcmp(&h[0x101], "SEGA", 4)) {
         bool x32 = !memcmp(&h[0x100], "SEGA 32X", 8);
@@ -340,6 +340,7 @@ void by_extension(const std::string &ext, uint64_t size, Identification &r) {
     else if (ext == "gg" && size <= (4u << 20)) r.platform = Platform::GameGear;
     else if ((ext == "sfc" || ext == "smc") && size >= 0x8000 && size <= (12u << 20)) r.platform = Platform::SNES;
     else if ((ext == "md" || ext == "gen") && size >= 512 && size <= (16u << 20)) r.platform = Platform::MegaDrive;
+    else if (ext == "cdi" && size > (1u << 20)) r.platform = Platform::Dreamcast;
     else if (ext == "bin") {
         if (size <= 65536) r.candidates = {Platform::Atari2600, Platform::MegaDrive};
         else if (size <= (16u << 20)) r.candidates = {Platform::MegaDrive, Platform::MasterSystem};
@@ -359,6 +360,10 @@ void raw(Source &s, const std::string &ext, bool hash, Identification &r) {
         else r.candidates = {Platform::GameCube, Platform::Wii};
         return;
     }
+    if (s.is(0, "WUX0")) { set(r, Platform::WiiU); return; }
+    if (ext == "wud" && s.is(0, "WUP-")) { set(r, Platform::WiiU); auto t = s.get(0, 10); r.serial = text(t); return; }
+    if (s.size > 144 && s.is(s.size - 4, "\x16\x9f\x52\xd6", 4)) { set(r, Platform::WiiU); return; }   // ZArchive footer (.wua)
+    if (s.is(0, "\x01\xc0\x0b\xb1", 4)) { auto t = s.get(4, 4); set(r, t.size() == 4 && le32(t.data()) == 1 ? Platform::Wii : Platform::GameCube); return; }   // GCZ
     if (s.is(0, "MComprHD")) { by_extension("chd", s.size, r); return; }
     if (disc(s, r)) return;
     uint64_t skip = cartridge(s, ext, r);
@@ -406,7 +411,7 @@ Identification identify(const std::string &path, const std::string &name, bool h
 
     if (s.is(0, "7z\xBC\xAF\x27\x1C", 6)) {
         // No unpacker in the core library: let the user name the platform.
-        for (auto &i : all_platforms()) if (i.support == Support::CoreBuilt && !in_list(" cue ", "x") && strstr(i.extensions, "cue") == nullptr) r.candidates.push_back(i.id);
+        for (auto &i : all_platforms()) if (i.support == Support::CoreBuilt && i.vendor != std::string("Arcade") && strstr(i.extensions, "cue") == nullptr) r.candidates.push_back(i.id);
         return r;
     }
     if (s.is(0, "PK\x03\x04", 4)) {
@@ -423,7 +428,12 @@ Identification identify(const std::string &path, const std::string &name, bool h
             return r;
         }
         // Arcade sets hold many chip dumps with free-form extensions.
-        if (roms.empty() && es.size() >= 2) r.platform = Platform::Arcade;
+        // The board is part of the set: Neo Geo sets name their chips nnn-p1.p1, nnn-c1.c1 and so on.
+        if (roms.empty() && es.size() >= 2) {
+            bool p = false, c = false;
+            for (auto &e : es) { auto x = extension(e.name); p |= x == "p1" || x == "ep1" || x == "pg1"; c |= x == "c1"; }
+            r.platform = p && c ? Platform::NeoGeo : Platform::Arcade;
+        }
         else r.error = roms.empty() ? "no_rom_in_archive" : "multiple_roms_in_archive";
         return r;
     }

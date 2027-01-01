@@ -14,6 +14,8 @@ class GameDb {
 public:
     bool open(const std::string &path);
     bool lookup(Platform p, uint32_t crc, DbEntry &out) const;
+    // Arcade sets are known by their file name: the key is the checksum of "mslug".
+    bool lookup_set(Platform p, const std::string &set, DbEntry &out) const;
     size_t size() const { return count_; }
 private:
     std::string path_;

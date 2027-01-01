@@ -96,8 +96,24 @@ index 4f51b9f..ea29b96 100644
  
      //////////////////////
  
+diff --git a/projects/uLoader/source/ul/loader/loader_Target.cpp b/projects/uLoader/source/ul/loader/loader_Target.cpp
+index 4cf7a18..19d9e5b 100755
+--- a/projects/uLoader/source/ul/loader/loader_Target.cpp
++++ b/projects/uLoader/source/ul/loader/loader_Target.cpp
+@@ -404,6 +404,11 @@ namespace ul::loader {
+ 
+         NX_NORETURN void LoadTargetImpl() {
+             if(g_TargetInput.target_once && (g_TargetTimes >= 1)) {
++                if(SelfIsApplication()) {
++                    // VERTEX: applications have no output storage, ending the process returns to the HOME menu
++                    exit(0);
++                }
++
+                 auto target_opt = TargetOutput::Create(g_NextTargetPath, g_NextTargetArgv);
+                 if(strlen(target_opt.nro_argv) == 0) {
+                     util::CopyToStringBuffer(target_opt.nro_argv, target_opt.nro_path);
 diff --git a/projects/uSystem/source/main.cpp b/projects/uSystem/source/main.cpp
-index 2d6aca3..1c0ace3 100644
+index 2d6aca3..db79645 100644
 --- a/projects/uSystem/source/main.cpp
 +++ b/projects/uSystem/source/main.cpp
 @@ -14,6 +14,7 @@
@@ -108,7 +124,23 @@ index 2d6aca3..1c0ace3 100644
  #include <queue>
  #include <unordered_set>
  
-@@ -453,10 +454,11 @@ namespace {
+@@ -90,6 +91,7 @@ namespace {
+             struct {
+                 u64 app_id;
+                 ul::loader::TargetInput app_target_input;
++                bool wide_address_space; // VERTEX: 39-bit process, 36-bit otherwise
+             } launch_homebrew_application;
+             struct {
+                 WebCommonConfig cfg;
+@@ -111,6 +113,7 @@ namespace {
+     AppletOperationMode g_OperationMode;
+     bool g_ExpectsLoaderChooseOutput = false;
+     ul::loader::TargetInput g_LastHomebrewApplicationLaunchTarget = {};
++    u64 g_LastHomebrewApplicationLaunchTick = 0; // VERTEX
+     bool g_LastLibraryAppletLaunchedNotMenu = false;
+     bool g_NextMenuLaunchAtStartup = false;
+     bool g_NextMenuLaunchAtSettings = false;
+@@ -453,10 +456,11 @@ namespace {
  
      Result LaunchMenu(const ul::smi::MenuStartMode st_mode) {
          g_LastLibraryAppletLaunchedNotMenu = false;
@@ -121,7 +153,48 @@ index 2d6aca3..1c0ace3 100644
      }
  
      void ApplicationVerifyMain(void *ctx_raw) {
-@@ -952,6 +954,16 @@ namespace {
+@@ -793,8 +797,13 @@ namespace {
+                             break;
+                         }
+                         case ul::smi::SystemMessage::LaunchHomebrewApplication: {
++                            // VERTEX: the shell names the installed title whose process is borrowed for the emulator
+                             ul::loader::TargetInput temp_ipt;
+                             UL_RC_TRY(reader.Pop(temp_ipt));
++                            u64 host_app_id;
++                            UL_RC_TRY(reader.Pop(host_app_id));
++                            u32 wide_address_space;
++                            UL_RC_TRY(reader.Pop(wide_address_space));
+ 
+                             if(app::IsActive()) {
+                                 return ul::ResultApplicationActive;
+@@ -802,21 +811,16 @@ namespace {
+                             if(!accountUidIsValid(&g_SelectedUser)) {
+                                 return ul::ResultInvalidSelectedUser;
+                             }
+-
+-                            u64 hb_application_takeover_program_id;
+-                            {
+-                                ul::ScopedLock lk(g_ConfigLock);
+-                                UL_ASSERT_TRUE(g_Config.GetEntry(ul::cfg::ConfigEntryId::HomebrewApplicationTakeoverApplicationId, hb_application_takeover_program_id));
+-                                if(hb_application_takeover_program_id == ul::os::InvalidApplicationId) {
+-                                    return ul::ResultNoHomebrewTakeoverApplication;
+-                                }
++                            if(host_app_id == ul::os::InvalidApplicationId) {
++                                return ul::ResultNoHomebrewTakeoverApplication;
+                             }
+ 
+                             g_ActionQueue.push_back({
+                                 .type = ActionType::LaunchHomebrewApplication,
+                                 .launch_homebrew_application = {
+-                                    .app_id = hb_application_takeover_program_id,
+-                                    .app_target_input = temp_ipt
++                                    .app_id = host_app_id,
++                                    .app_target_input = temp_ipt,
++                                    .wide_address_space = wide_address_space != 0
+                                 }
+                             });
+                             break;
+@@ -952,6 +956,16 @@ namespace {
                              });
                              break;
                          }
@@ -138,7 +211,7 @@ index 2d6aca3..1c0ace3 100644
                          case ul::smi::SystemMessage::OpenControllerKeyRemapping: {
                              u32 npad_style_set;
                              HidNpadJoyHoldType hold_type;
-@@ -1051,7 +1063,7 @@ namespace {
+@@ -1051,7 +1065,7 @@ namespace {
                      }
      
                      // TODO (new): consider not asserting and sending the error result to uMenu instead? same for various other asserts in this code...
@@ -147,16 +220,23 @@ index 2d6aca3..1c0ace3 100644
  
                      g_LastLibraryAppletLaunchedNotMenu = true;
                      
-@@ -1074,7 +1086,7 @@ namespace {
+@@ -1074,7 +1088,14 @@ namespace {
                          action.launch_homebrew_application.app_target_input.is_auto_game_recording = true;
                      }
  
 -                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, "/ulaunch/bin/uLoader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser));
-+                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, "/vertex/bin/loader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser));
++                    // VERTEX: a failed start must lead back to the shell, not take the HOME menu down
++                    const auto launch_rc = ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, action.launch_homebrew_application.wide_address_space ? "/vertex/bin/loader/application39" : "/vertex/bin/loader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser);
++                    if(R_FAILED(launch_rc)) {
++                        UL_LOG_WARN("Unable to launch homebrew as application: %s", ul::util::FormatResultDisplay(launch_rc).c_str());
++                        g_LastHomebrewApplicationLaunchTick = 0;
++                        return true;
++                    }
++                    g_LastHomebrewApplicationLaunchTick = armGetSystemTick();
  
                      // Store target input of the launched application
                      g_LastHomebrewApplicationLaunchTarget = action.launch_homebrew_application.app_target_input;
-@@ -1188,6 +1200,7 @@ namespace {
+@@ -1188,6 +1209,7 @@ namespace {
      }
  
      void MainLoop() {
@@ -164,7 +244,24 @@ index 2d6aca3..1c0ace3 100644
          HandleGeneralChannelMessage();
          HandleAppletMessage();
          HandleMenuMessage();
-@@ -1599,6 +1612,9 @@ namespace ams {
+@@ -1269,11 +1291,15 @@ namespace {
+                     }
+                 }
+ 
++                // VERTEX: leaving an emulator through its own menu ends the process as well, that is no failure
++                const auto emulator_was_left = WasLoaderOpenedAsApplication() && (armTicksToNs(armGetSystemTick() - g_LastHomebrewApplicationLaunchTick) > 5'000'000'000ul);
+                 g_LastHomebrewApplicationLaunchTarget = {};
+ 
+                 // Reopen uMenu, notify failure
+                 UL_RC_ASSERT(LaunchMenu(ul::smi::MenuStartMode::MainMenu));
+-                PushSimpleMenuMessage(ul::smi::MenuMessage::PreviousLaunchFailure);
++                if(!emulator_was_left) {
++                    PushSimpleMenuMessage(ul::smi::MenuMessage::PreviousLaunchFailure);
++                }
+             }
+         }
+ 
+@@ -1599,6 +1625,9 @@ namespace ams {
      // uSystem handles basic qlaunch functionality since it is the back-end of the project, communicating with uMenu when neccessary
  
      void Main() {

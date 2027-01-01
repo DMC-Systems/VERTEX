@@ -50,7 +50,9 @@ public:
     virtual std::vector<Capture> captures() { return {}; }
     virtual bool capture_image(const std::string &, bool /*full*/, std::string &) { return false; }   // JPEG or PNG
     virtual bool delete_capture(const std::string &) { return false; }
-    virtual uint64_t suspended() = 0;                      // title id, 0 when nothing is paused
+    virtual uint64_t suspended() = 0;                      // title id, kEmulator for an emulator, 0 when nothing is paused
+    static constexpr uint64_t kEmulator = 1;
+    virtual std::string suspended_arguments() { return ""; } // what the paused emulator was started with
     virtual Status status() = 0;
     virtual SystemInfo info() = 0;
     virtual Storage storage() = 0;
@@ -60,6 +62,10 @@ public:
     // These hand control to something else. true: the shell must stop drawing.
     virtual bool launch_native(uint64_t title_id, const std::string &user, std::string &err) = 0;
     virtual bool launch_nro(const std::string &path, const std::string &argv, std::string &err) = 0;
+    // Runs an emulator with the memory of a full application. Horizon only
+    // starts installed titles that way, so the process of one of `hosts` is
+    // borrowed. The title itself, its saves and its mods are not touched.
+    virtual bool launch_application(const std::string &path, const std::string &argv, const std::vector<uint64_t> &hosts, const std::string &user, bool wide, std::string &err) = 0;
     virtual bool resume() = 0;
     virtual bool close_suspended() = 0;
     virtual bool open(External e) = 0;
