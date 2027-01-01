@@ -4,6 +4,7 @@
 #include <vertex/update.hpp>
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
+#include <vertex/report.hpp>
 #include <algorithm>
 #include <new>
 #include <arpa/inet.h>
@@ -336,6 +337,7 @@ bool WebServer::handle(Conn &c, Request &rq) {
     auto j = cover_put || body.empty() ? json::object() : json::parse(body, nullptr, false);
     if (!j.is_object()) return c.error(400, "bad_json");
 
+    if (what == "logs" && rq.method == "GET") return c.respond(200, collect_logs(lib_.paths()), "text/plain; charset=utf-8", "Content-Disposition: attachment; filename=\"VERTEX-logs.txt\"\r\n");
     if (what == "state" && rq.method == "GET") return c.respond(200, state_json());
 
     if (what == "uploads" && part.size() == 2 && rq.method == "POST") {

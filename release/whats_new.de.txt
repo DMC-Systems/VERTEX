@@ -1,3 +1,6 @@
+- Wii U: Dem Emulator fehlten zwei Systemrechte, wahrscheinlich schlossen sich die Spiele deshalb sofort
+- Im Browser lassen sich die Protokolle der Konsole herunterladen, wenn ein Spiel nicht startet
+- Verschlüsselte Wii-U-Abbilder ohne Schlüssel bekommen eine klare Meldung
 - Die großen Emulatoren (DS, 3DS, PSP, Wii U, GameCube und weitere) brauchen kein installiertes Switch-Spiel mehr. Die HOME-Taste beendet sie dann, statt sie zu pausieren
 - Switch-Einträge ohne Spieldaten, die nur eine Nummer als Namen hatten, werden ausgeblendet
 - 3DS-Spiele und andere Spiele in .zip- und .7z-Archiven werden beim Hochladen entpackt und erkannt

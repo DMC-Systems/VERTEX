@@ -13,7 +13,7 @@ Ein gelber Bildschirm direkt nach dem Start heißt meistens, dass Atmosphère ä
 | 23.5.0 | 1.12.2 oder neuer |
 | 23.6.0 | 1.12.3 oder neuer |
 
-VERTEX 0.1.0-alpha.8 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
+VERTEX 0.1.0-alpha.9 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
 
 ## 1. Karte vorbereiten
 

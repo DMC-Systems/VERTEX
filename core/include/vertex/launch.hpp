@@ -6,7 +6,7 @@
 
 namespace vertex {
 
-enum class LaunchError { None, NotLaunchable, NoCore, CoreMissing, RomMissing, BiosMissing, WriteFailed };
+enum class LaunchError { None, NotLaunchable, NoCore, CoreMissing, RomMissing, BiosMissing, KeyMissing, WriteFailed };
 
 struct LaunchPlan {
     LaunchError error = LaunchError::None;

@@ -1,6 +1,7 @@
 // Unit tests with synthetic files. No copyrighted data is used or needed.
 #include <vertex/importer.hpp>
 #include <vertex/launch.hpp>
+#include <vertex/report.hpp>
 #include <vertex/update.hpp>
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
@@ -138,6 +139,11 @@ static void test_library() {
     // emulators with their own folder next to /vertex
     Game wii = *g; wii.platform = Platform::WiiU; CHECK(plan_launch(p, wii, st, "u1").error == LaunchError::CoreMissing); make_dirs(p.emulators());
     for (auto n : {"cemu", "yadokari", "yabasanshiro"}) write_file_atomic(p.emulators() + "/" + n + ".nro", "x");
+    { Game x = wii; x.file = "wiiu/A.wux"; make_dirs(p.games() + "/wiiu"); write_file_atomic(p.games() + "/wiiu/A.wux", "x"); auto keys = p.card() + "/switch/cemu/keys.txt"; make_dirs(p.card() + "/switch/cemu"); auto e = [&] { return plan_launch(p, x, st, "u1").error; };
+      CHECK(e() == LaunchError::KeyMissing); write_file_atomic(keys, "# note\r\n541b9889519b27d363cd21604b97c67a # example\r\n"); CHECK(e() == LaunchError::KeyMissing);
+      write_file_atomic(keys, "541b9889519b27d363cd21604b97c67a\r\n00112233-44556677 8899AABB_CCDDEEFF # disc\r\n"); CHECK(e() == LaunchError::None); remove_tree(keys); write_file_atomic(p.games() + "/wiiu/A.key", "x"); CHECK(e() == LaunchError::None);
+      write_file_atomic(keys, "SECRETKEY"); write_file_atomic(p.card() + "/switch/cemu/last-core-error.log", "stage=window\ndetail=no launchable title was found\ninherited_heap=1\n"); CHECK(emulator_error(p, Platform::WiiU) == "window: no launchable title was found"); CHECK(emulator_error(p, Platform::N3DS).empty());
+      make_dirs(p.root + "/system"); write_file_atomic(p.root + "/system/log_uSystem.log", S(100000, 'a') + "END"); auto logs = collect_logs(p); CHECK(logs.find("no launchable title") != S::npos && logs.find("END") != S::npos && logs.find("SECRETKEY") == S::npos && logs.size() < 40000); }
     auto wp = plan_launch(p, wii, st, "u1"); CHECK(wp.error == LaunchError::None && wp.application && wp.standalone && wp.wide && wp.argv.find("cemu.nro\" -g \"") != S::npos);
     Game sat = *g; sat.platform = Platform::Saturn; CHECK(plan_launch(p, sat, st, "u1").error == LaunchError::BiosMissing); CHECK(imp.import_file(put("b1", S(1000, 1)), "SEGA_101.bin").status == ImportStatus::BiosAdded);
     auto sp = plan_launch(p, sat, st, "u1"); CHECK(sp.error == LaunchError::None && !sp.wide && sp.argv.find("\" --game \"") != S::npos && exists(tmp + "/switch/yabasanshiro/bios/sega_101.bin"));

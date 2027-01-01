@@ -37,7 +37,29 @@ std::string retroarch_config(const Paths &p, const Game &g, const Settings &s, c
     b("menu_show_load_content", false);
     b("history_list_enable", false);
     b("content_runtime_log", false);
+    b("log_verbosity", true);
+    b("log_to_file", true);
+    b("log_to_file_timestamp", false);
+    kv("log_dir", p.state() + "/logs");
     return c;
+}
+
+// Disc images of the Wii U are encrypted. Cemu reads the key of the disc from
+// keys.txt or from a .key file next to the image.
+static bool wiiu_key_missing(const Paths &p, const std::string &rom) {
+    if (auto e = extension(rom); e != "wud" && e != "wux") return false;
+    if (exists(rom.substr(0, rom.rfind('.')) + ".key")) return false;
+    std::string t, hex;
+    read_file(p.card() + "/switch/cemu/keys.txt", t, 1u << 20);
+    bool note = false;
+    for (char c : t + "\n") {
+        if (c == '\n' || c == '\r') {
+            if (hex.size() == 32 && lower(hex) != "541b9889519b27d363cd21604b97c67a") return false;    // Cemu's example
+            hex.clear(); note = false;
+        } else if (c == '#' || c == ';') note = true;
+        else if (!note && c != ' ' && c != '\t' && c != '-' && c != '_') hex += c;
+    }
+    return true;
 }
 
 static std::vector<std::string> bios_names(const PlatformInfo &pi) {
@@ -104,12 +126,14 @@ LaunchPlan plan_launch(const Paths &p, const Game &g, const Settings &s, const s
     if (!exists(rom)) return fail(LaunchError::RomMissing, g.file);
     if (rom.find('"') != rom.npos) return fail(LaunchError::RomMissing, g.file);
     if (pi.bios_required && find_bios(p, pi).empty()) return fail(LaunchError::BiosMissing, pi.id == Platform::PS2 ? "ps2/*.bin" : pi.bios);
+    if (pi.id == Platform::WiiU && wiiu_key_missing(p, rom)) return fail(LaunchError::KeyMissing);
     if (emu) {
         if (!share_bios(p, pi, *emu)) return fail(LaunchError::WriteFailed);
         r.argv = "\"" + r.nro + "\" " + (*emu->option ? std::string(emu->option) + " " : "") + "\"" + rom + "\"";
         return r;
     }
     if (!make_dirs(p.saves() + "/" + profile + "/" + pi.key + "/states")) return fail(LaunchError::WriteFailed);
+    make_dirs(p.state() + "/logs");
     auto cfg = p.state() + "/retroarch.cfg";
     if (!write_file_atomic(cfg, retroarch_config(p, g, s, profile))) return fail(LaunchError::WriteFailed);
     r.argv = "\"" + r.nro + "\" -c \"" + cfg + "\" \"" + rom + "\"";

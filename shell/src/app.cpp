@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Shell logic: start-up, input routing, launching and background work.
 #include "app.hpp"
+#include <vertex/report.hpp>
 #include <vertex/util.hpp>
 #include <json.hpp>
 #include <stb_image.h>
@@ -310,6 +311,7 @@ void App::do_play(const std::string &id, bool applet) {
     case LaunchError::CoreMissing: message(L("Emulator fehlt", "Emulator missing"), p.detail + L(" wurde nicht unter /vertex/cores gefunden. Kopiere das Core-Paket erneut auf die SD-Karte.", " was not found in /vertex/cores. Copy the core package to the SD card again.")); return;
     case LaunchError::RomMissing: message(L("Datei fehlt", "File missing"), p.detail); return;
     case LaunchError::BiosMissing: message(L("BIOS nötig", "BIOS required"), std::string(L("Für dieses System wird eine eigene BIOS-Datei unter /vertex/bios gebraucht. Eine davon genügt: ", "This system needs your own BIOS file in /vertex/bios. One of these is enough: ")) + p.detail); return;
+    case LaunchError::KeyMissing: message(L("Schlüssel nötig", "Key required"), L("Dieses Wii-U-Abbild (.wux oder .wud) ist verschlüsselt. Cemu braucht den Schlüssel deiner Disc in /switch/cemu/keys.txt. Ein Spiel als .wua braucht keinen.", "This Wii U image (.wux or .wud) is encrypted. Cemu needs the key of your disc in /switch/cemu/keys.txt. A game as .wua needs none.")); return;
     case LaunchError::WriteFailed: message(L("SD-Karte nicht beschreibbar", "SD card not writable"), L("Die Startkonfiguration konnte nicht geschrieben werden.", "The launch configuration could not be written.")); return;
     }
     // The big emulators run in place of an installed title that Horizon lets
@@ -346,6 +348,7 @@ void App::launch_failed() {
     std::string title = L("Spiel wurde beendet", "The game closed"), why = L("Die Software ließ sich nicht starten oder wurde unerwartet beendet.", "The software could not start or closed unexpectedly.");
     if (auto c = sys_.launch_failure(); !c.empty()) why += " (" + c + ")";
     if (!g) { message(title, why); return; }
+    if (auto e = emulator_error(paths_, g->platform); !e.empty()) why += L(" Meldung des Emulators: ", " The emulator says: ") + e;
     if (emulator(info(g->platform))) { message(title, why); return; }
     ask({title, why + L(" Dieser Emulator kann es auch mit wenig Arbeitsspeicher versuchen.", " This emulator can also try with little memory."),
          {{L("Mit wenig Speicher starten", "Start with little memory"), [this, id = failed_] { do_play(id, true); }, icon::play_, false}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});

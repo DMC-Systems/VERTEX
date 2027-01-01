@@ -10,7 +10,7 @@
 
 | Version | Platform | Base |
 | :-: | :-: | :-: |
-| 0.1.0-alpha.8 (pre-release) | Nintendo Switch V1, firmware up to 23.6.x | Horizon OS, Atmosphère 1.12.3, uLaunch |
+| 0.1.0-alpha.9 (pre-release) | Nintendo Switch V1, firmware up to 23.6.x | Horizon OS, Atmosphère 1.12.3, uLaunch |
 
 </div>
 
@@ -34,7 +34,7 @@ VERTEX replaces the HOME menu of a Nintendo Switch that runs Atmosphère. Instal
 - Unpatched Nintendo Switch V1 with hekate
 - An Atmosphère version that matches the firmware (table below)
 - An SD card with about 30 GB free for the emuMMC
-- `VERTEX-0.1.0-alpha.8.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.8-update-from-0.1.0-alpha.4.zip` is only for a card that already has alpha.4 or alpha.5.
+- `VERTEX-0.1.0-alpha.9.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.9-update-from-0.1.0-alpha.4.zip` is only for a card that already has alpha.4 or alpha.5.
 
 ### Which Atmosphère?
 
@@ -47,7 +47,7 @@ A yellow screen right after launching usually means that Atmosphère is older th
 | 23.5.0 | 1.12.2 or newer |
 | 23.6.0 | 1.12.3 or newer |
 
-VERTEX 0.1.0-alpha.8 is built for firmware up to 23.6.x and stops on anything newer.
+VERTEX 0.1.0-alpha.9 is built for firmware up to 23.6.x and stops on anything newer.
 
 ### 1. Prepare the card
 

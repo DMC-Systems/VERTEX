@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-alpha.9 (2027-01-01)
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- Cemu: the loader did not grant the two cache system calls Cemu needs for its graphics memory (`0x5D`, `0x5E`) but reported them as available. Horizon ends a process that makes such a call, which fits a Wii U game that closes at once without an error code. The calls are granted now, and the loader reports only the calls it really grants
+- The store page in the browser offers the logs of the console as a download, so the SD card can stay in the console
+- Encrypted Wii U images (`.wux`, `.wud`) without a key are refused with an explanation. Before, Cemu closed without a word
+- After a failed Wii U start VERTEX shows the message of the emulator
+- RetroArch writes a log to `/vertex/state/logs`
+
 ## 0.1.0-alpha.8 (2027-01-01)
 
 Compiled and tested on a PC, not yet tested on a console.

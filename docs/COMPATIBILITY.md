@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.8, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 is installed on a console, but no logs of it have been checked yet; alpha.5 to alpha.8 have not run on a console. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
+State of 0.1.0-alpha.9, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.7 was installed on a console through the update from GitHub; no large emulator has run there yet. alpha.8 and alpha.9 have not run on a console. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -20,7 +20,8 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Web store: PIN, upload, detection, rename, cover, delete | x | x | x | x | uploads of NES, SNES and DS games arrived with alpha.3; alpha.3 also closed three times while files were being sent, the likely cause is fixed in alpha.5 but not confirmed on hardware |
 | Unpacking of `.zip` and `.7z` with one game during the upload | x | x | x | - | `.rar` is refused |
 | Covers from libretro-thumbnails | x | x | - | x | needs internet; placeholder otherwise |
-| Software update from GitHub or PC | x | x | x | - | GitHub needs a public release; unpacking, file moves and going back are tested on a PC |
+| Software update from GitHub or PC | x | x | x | x | alpha.7 from GitHub, reported by the tester; GitHub needs a public release; going back is only tested on a PC |
+| Download of the logs in the browser | x | x | x | - | |
 | Brightness, volume, wireless, pairing, sleep, restart, power off | x | x | mock | - | |
 | Screenshot from the control center | x | x | - | - | VERTEX screens only |
 | Boot sound and menu music | x | x | x | - | |

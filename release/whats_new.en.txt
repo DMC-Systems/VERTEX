@@ -1,3 +1,6 @@
+- Wii U: the emulator lacked two system permissions, which is probably why games closed at once
+- The browser page offers the logs of the console as a download if a game does not start
+- Encrypted Wii U images without a key get a clear message
 - The large emulators (DS, 3DS, PSP, Wii U, GameCube and more) no longer need an installed Switch game. HOME then closes them instead of pausing them
 - Switch entries without game data that only showed a number as their name are hidden
 - 3DS and other games in .zip and .7z archives are unpacked and recognised while uploading
