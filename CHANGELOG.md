@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.7 (2027-01-01)
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- Switch entries whose game data cannot be read, which showed a title ID instead of a name, are hidden. Nothing is deleted
+- Such entries are never used to start one of the large emulators
+- If the launch version check fails for every installed title, the emulators now start anyway. Before, DS, PSP, Wii U and the other large systems stopped with error 2016-0172
+- If a start still fails, VERTEX shows the error code, and the cores (DS, PSP, N64, Dreamcast, arcade) can be started with little memory instead
+
 ## 0.1.0-alpha.6 (2027-01-01)
 
 Compiled and tested on a PC, not yet tested on a console.

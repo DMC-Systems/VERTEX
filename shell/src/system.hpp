@@ -52,6 +52,7 @@ public:
     virtual bool delete_capture(const std::string &) { return false; }
     virtual uint64_t suspended() = 0;                      // title id, kEmulator for an emulator, 0 when nothing is paused
     static constexpr uint64_t kEmulator = 1;
+    virtual std::string launch_failure() { return ""; }      // code of the last failed start, if known
     virtual std::string suspended_arguments() { return ""; } // what the paused emulator was started with
     virtual Status status() = 0;
     virtual SystemInfo info() = 0;

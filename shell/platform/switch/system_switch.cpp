@@ -138,7 +138,11 @@ std::vector<Game> SwitchSystem::native_games(const std::function<void(int, int)>
         g.title = id + 3;
         {
             std::lock_guard l(control_m_);
-            if (R_SUCCEEDED(nsextGetApplicationControlData(NsApplicationControlSource_Storage, ids[i], ctl.get(), sizeof *ctl, nullptr))) {
+            // Entries of games on another SD card or a game card that is not inserted have no data.
+            Result rc = nsextGetApplicationControlData(NsApplicationControlSource_Storage, ids[i], ctl.get(), sizeof *ctl, nullptr);
+            g.missing = R_FAILED(rc) && !flag(NsExtApplicationViewFlag_IsGameCardInserted);
+            if (R_FAILED(rc)) UL_LOG_WARN("No control data for %016lX: 0x%X, view flags 0x%X", ids[i], rc, u32(view[i].flags));
+            if (R_SUCCEEDED(rc)) {
                 NacpLanguageEntry *e = nullptr;
                 if (R_SUCCEEDED(nacpGetLanguageEntry(&ctl->nacp, &e)) && e) { g.title = fixed(e->name, sizeof e->name); g.publisher = fixed(e->author, sizeof e->author); }
                 g.version = fixed(ctl->nacp.display_version, sizeof ctl->nacp.display_version);
@@ -341,14 +345,35 @@ bool SwitchSystem::launch_application(const std::string &path, const std::string
     AccountUid u;
     if (!parse(user, u)) { err = "user"; return false; }
     u64 host = 0; Result rc = 1;
-    for (auto id : hosts) if (R_SUCCEEDED(rc = nsCheckApplicationLaunchVersion(id))) { host = id; break; }
+    for (auto id : hosts) {
+        if (R_SUCCEEDED(rc = nsCheckApplicationLaunchVersion(id))) { host = id; break; }
+        UL_LOG_WARN("Launch version check of %016lX: %s", id, code(rc).c_str());
+    }
+    // The check is about the game, which does not run here: only its process is
+    // used. Whether the title may start is still decided by Horizon.
+    if (!host && !hosts.empty()) host = hosts[0];
     if (!host) { err = code(rc); return false; }
+    UL_LOG_INFO("Starting '%s' in place of %016lX", path.c_str(), host);
     auto t = std::make_unique<ul::loader::TargetInput>(ul::loader::TargetInput::Create(path, argv, true, std::string("")));
     rc = send(SystemMessage::SetSelectedUser, [&](Writer &w) { w.Push(u); });
     if (R_SUCCEEDED(rc)) rc = send(SystemMessage::LaunchHomebrewApplication, [&](Writer &w) { w.PushData(t.get(), sizeof *t); w.Push(host); w.Push(u32(wide)); });
     if (R_FAILED(rc)) { err = code(rc); return false; }
     send(SystemMessage::TerminateMenu);
     return true;
+}
+
+// The home menu process notes the result of every failed start in its log.
+std::string SwitchSystem::launch_failure() {
+    std::string log;
+    if (!vertex::read_file("sdmc:/vertex/system/log_uSystem.log", log, 4u << 20)) return "";
+    std::string r;
+    for (std::string key : {"Unable to launch homebrew as application: ", "terminated with result "}) {
+        auto at = log.rfind(key);
+        if (at == log.npos || at + 4096 < log.size()) continue;
+        r = log.substr(at + key.size(), log.find_first_of("\r\n", at) - at - key.size());
+        break;
+    }
+    return r.size() < 40 ? r : "";
 }
 
 // The applet manager moves the game to the front and ends the shell.

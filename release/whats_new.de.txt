@@ -1,3 +1,5 @@
+- DS, PSP, Wii U und die anderen großen Emulatoren brechen nicht mehr mit Fehler 2016-0172 ab. Klappt der Start trotzdem nicht, bietet VERTEX bei DS und PSP einen Start mit wenig Speicher an
+- Switch-Einträge ohne Spieldaten, die nur eine Nummer als Namen hatten, werden ausgeblendet
 - 3DS-Spiele und andere Spiele in .zip- und .7z-Archiven werden beim Hochladen entpackt und erkannt
 - Bei der Frage nach dem System stehen jetzt auch 3DS, GameCube, Wii, Wii U, PS2, Saturn und PlayStation zur Auswahl
 - Große Archive lassen das Menü beim Hochladen nicht mehr abstürzen (wahrscheinliche Ursache von Fehler 2345-0008)

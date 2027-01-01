@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.6, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 is installed on a console, but no logs of it have been checked yet; alpha.5 and alpha.6 have not run on a console. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
+State of 0.1.0-alpha.7, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 is installed on a console, but no logs of it have been checked yet; alpha.5 to alpha.7 have not run on a console. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -12,6 +12,7 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Boot guard and fallback | x | x | - | - | experimental |
 | VERTEX Recovery app | x | x | - | - | |
 | Boot animation, login, profiles, home, library, details, store, control center, settings | x | x | x | - | rendered and operated with simulated input |
+| Entries without readable game data hidden and never used to start an emulator | x | x | mock | - | the control data of four such entries failed in the logs of alpha.3 |
 | Games on the internal storage hidden, switch in the settings | x | x | mock | - | only hidden, nothing is deleted or moved |
 | Album: pictures and videos of Horizon and `/vertex/screenshots` | x | x | mock | - | view, filter, delete; videos play in the system album |
 | Native games: list, start, suspend, resume, close | x | x | mock | - | only the UI flow is tested, with a simulated system |

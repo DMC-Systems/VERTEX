@@ -29,6 +29,7 @@ struct Game {
     bool launchable = true, has_update = false;
     int dlc_count = 0;
     bool cartridge = false;         // the base game lies on a game card
+    bool missing = false;           // only an entry is left, its game data cannot be read
     bool internal = false;          // the base game lies on the console storage, not on SD or game card
     std::string version;
     bool native() const { return platform == Platform::Switch; }
@@ -84,7 +85,7 @@ private:
 };
 
 // Survives the shell being unloaded while an emulator runs.
-struct Session { std::string game, profile; int64_t started = 0; };
+struct Session { std::string game, profile; int64_t started = 0; bool full = false; };   // full: in place of an installed title
 bool begin_session(const Paths &p, const Session &s);
 std::optional<Session> take_session(const Paths &p);
 

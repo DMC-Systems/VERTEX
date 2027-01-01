@@ -79,6 +79,7 @@ void App::load() {
     // An emulator session ended by coming back here.
     if (auto s = take_session(paths_)) {
         return_user_ = s->profile;
+        if (s->full) failed_ = s->game;
         Profile p(paths_, s->profile);
         p.load();
         auto &t = p.stats(s->game);
@@ -114,12 +115,13 @@ void App::stop() {
 // left out. A game that is open right now must stay reachable.
 void App::set_native() {
     auto v = native_all_;
+    std::erase_if(v, [this](auto &g) { return g.missing && g.title_id != suspended_; });
     if (!settings_.show_internal_games) std::erase_if(v, [this](auto &g) { return g.internal && g.title_id != suspended_; });
     lib_.set_native_games(std::move(v));
 }
 
 std::string App::hidden_hint() const {
-    auto n = std::count_if(native_all_.begin(), native_all_.end(), [this](auto &g) { return g.internal && g.title_id != suspended_; });
+    auto n = std::count_if(native_all_.begin(), native_all_.end(), [this](auto &g) { return g.internal && !g.missing && g.title_id != suspended_; });
     if (!n || settings_.show_internal_games) return "";
     return de_ ? std::to_string(n) + (n == 1 ? " Spiel" : " Spiele") + " vom internen Speicher ausgeblendet" : std::to_string(n) + (n == 1 ? " game" : " games") + " on the internal storage hidden";
 }
@@ -273,7 +275,7 @@ void App::play(const std::string &id) {
 // EXPANSION and other mods hang on Mario Kart 8 Deluxe, so it comes last.
 std::vector<uint64_t> App::host_titles() const {
     auto v = native_all_;
-    std::erase_if(v, [](auto &g) { return !g.launchable; });
+    std::erase_if(v, [](auto &g) { return !g.launchable || g.missing; });
     auto rank = [](const Game &g) { return (g.title_id == 0x0100152000022000ull) * 4 + g.cartridge * 2 + g.has_update; };
     std::stable_sort(v.begin(), v.end(), [&](auto &a, auto &b) { return rank(a) < rank(b); });
     std::vector<uint64_t> r;
@@ -331,12 +333,26 @@ void App::do_play(const std::string &id, bool applet) {
     if (profile_ && !g->native()) { auto &s = profile_->stats(id); s.launches++; s.last_played = time(nullptr); profile_->save(); }
     auto user = user_;
     leave([this, p, id, user, full, hosts, host_user](std::string &err) {
-        if (p.native) return sys_.launch_native(p.title_id, user, err);
-        begin_session(paths_, {id, user, int64_t(time(nullptr))});
+        if (p.native) {
+            if (sys_.launch_native(p.title_id, user, err)) return true;
+            err = L("Horizon lässt dieses Spiel gerade nicht starten. Prüfe im originalen HOME-Menü, ob es dort startet. Code: ", "Horizon does not let this game start right now. Check in the original HOME menu whether it starts there. Code: ") + err;
+            return false;
+        }
+        begin_session(paths_, {id, user, int64_t(time(nullptr)), full});
         if (full ? sys_.launch_application(p.nro, p.argv, hosts, host_user, p.wide, err) : sys_.launch_nro(p.nro, p.argv, err)) return true;
         take_session(paths_);
         return false;
     }, cover_key(*g));
+}
+
+void App::launch_failed() {
+    auto g = lib_.find(failed_);
+    std::string title = L("Spiel wurde beendet", "The game closed"), why = L("Die Software ließ sich nicht starten oder wurde unerwartet beendet.", "The software could not start or closed unexpectedly.");
+    if (auto c = sys_.launch_failure(); !c.empty()) why += " (" + c + ")";
+    if (!g) { message(title, why); return; }
+    if (emulator(info(g->platform))) { message(title, why + L(" Dieser Emulator braucht ein installiertes Switch-Spiel, das sich selbst starten lässt.", " This emulator needs an installed Switch game that can start itself.")); return; }
+    ask({title, why + L(" Dieser Emulator kann es auch mit wenig Arbeitsspeicher versuchen, ohne ein Switch-Spiel.", " This emulator can also try with little memory, without a Switch game."),
+         {{L("Mit wenig Speicher starten", "Start with little memory"), [this, id = failed_] { do_play(id, true); }, icon::play_, false}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});
 }
 
 bool App::close_running() {
@@ -562,11 +578,12 @@ void App::handle_events() {
             else go(Screen::Home);
             break;
         case Event::GamesChanged: native_dirty_ = true; break;
-        case Event::LaunchFailed: message(L("Spiel wurde beendet", "The game closed"), L("Die Software ließ sich nicht starten oder wurde unerwartet beendet.", "The software could not start or closed unexpectedly.")); break;
+        case Event::LaunchFailed: start_failed_ = true; break;   // may arrive while still loading
         case Event::GameCardError: message(L("Spielkarte nicht lesbar", "Game card not readable"), L("Nimm die Karte heraus und stecke sie wieder ein.", "Remove the card and insert it again.")); break;
         case Event::SdRemoved: message(L("SD-Karte entfernt", "SD card removed"), L("VERTEX läuft von der SD-Karte. Stecke sie wieder ein und starte die Konsole neu.", "VERTEX runs from the SD card. Insert it again and restart the console.")); break;
         case Event::Resumed: next_status_ = 0; break;
     }
+    if (start_failed_ && loaded_ && screen_ != Screen::Boot) { start_failed_ = false; launch_failed(); }
     if (native_dirty_ && loaded_ && screen_ != Screen::Boot) {
         native_dirty_ = false;
         native_all_ = sys_.native_games([](int, int) {});

@@ -59,6 +59,7 @@ public:
     void test_control_center() { open_cc_ = true; }
     void test_capture(int i) { capture_ = i; }
     size_t test_album() const { return album_.size(); }
+    std::vector<uint64_t> test_hosts() const { return host_titles(); }
     void test_power() { power_menu(); }
     void test_keyboard() { keyboard("Suche", "zel", [](const std::string &) {}); }
     void test_user(const std::string &id) { select_user(id); }
@@ -118,6 +119,9 @@ private:
     void load_album();
     std::string capture_time(const Capture &c) const;
     std::string hidden_hint() const;
+    void launch_failed();
+    bool start_failed_ = false;
+    std::string failed_;                   // game of the last start in place of a title
     void draw_apps();
     void draw_settings();
     void draw_control_center();

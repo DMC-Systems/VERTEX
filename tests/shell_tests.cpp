@@ -162,6 +162,14 @@ int main(int argc, char **argv) {
             r.app.test_details("3ds-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive && r.sys.last_launch.empty()); r.press(kA); r.step(10);
             r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive); r.press(kA); r.step(60); CHECK(!r.alive && r.sys.last_launch == p.cores() + "/mupen64plus_next_libretro_libnx.nro");
         }
+        {   // a failed start in place of a title: cores can go on without one
+            for (std::string id : {"n64-1", "3ds-1"}) {
+                write_file_atomic(p.state() + "/session.json", R"({"game":")" + id + R"(","profile":"00000000000000000000000000000001","started":1,"full":true})");
+                Rig r(gl, g, assets, root, [&](MockSystem &s) { some(s); s.events.push_back(Event::LaunchFailed); }); r.boot(Screen::Home);
+                r.step(10); r.press(kA); r.step(60);
+                CHECK(r.sys.last_launch == (id == "n64-1" ? p.cores() + "/mupen64plus_next_libretro_libnx.nro" : ""));
+            }
+        }
         {   // a guest comes back as a guest, and only lends a console profile for the start
             write_file_atomic(p.state() + "/session.json", R"({"game":"n64-1","profile":"guest","started":1})");
             Rig r(gl, g, assets, root, some); r.boot(Screen::Home);
@@ -205,6 +213,17 @@ int main(int argc, char **argv) {
         Settings st; st.load(p); CHECK(!st.show_internal_games);
         Rig r(gl, g, assets, root, [&](MockSystem &s) { some(s); s.paused = 0x0100000000020000; }); r.boot(Screen::Home);
         CHECK(r.app.library().find("sw-0100000000020000"));
+    }
+    {   // Entries without game data never show up, whatever the setting, and carry no emulator
+        auto some = [&](MockSystem &s) { games(s); s.native[0].missing = true; s.cold = false; s.user = s.list[0].id; };
+        Rig r(gl, g, assets, root, some); r.boot(Screen::Home);
+        auto gone = r.sys.native[0].title_id;
+        CHECK(!r.app.library().find(r.sys.native[0].id) && r.app.library().find(r.sys.native[1].id));
+        auto h = r.app.test_hosts();
+        CHECK(!h.empty() && std::find(h.begin(), h.end(), gone) == h.end());
+        r.app.test_settings(SettingsPage::Games); r.step(10); r.step(2, {0, 0, true, 1000, 205}); r.step(3);
+        CHECK(!r.app.library().find(r.sys.native[0].id));
+        r.press(kA);
     }
     {   // Album: Horizon captures and own files, filter, viewer, delete, video
         Paths p{root + "/vertex"};

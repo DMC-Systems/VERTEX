@@ -175,7 +175,7 @@ bool Profile::save() const {
 }
 
 bool begin_session(const Paths &p, const Session &s) {
-    return write_file_atomic(p.state() + "/session.json", dump({{"game", s.game}, {"profile", s.profile}, {"started", s.started}}));
+    return write_file_atomic(p.state() + "/session.json", dump({{"game", s.game}, {"profile", s.profile}, {"started", s.started}, {"full", s.full}}));
 }
 
 std::optional<Session> take_session(const Paths &p) {
@@ -184,7 +184,7 @@ std::optional<Session> take_session(const Paths &p) {
     if (!load_json(f, j)) return {};
     remove_tree(f);
     remove_tree(f + ".bak");
-    Session s{get<std::string>(j, "game", ""), get<std::string>(j, "profile", ""), get<int64_t>(j, "started", 0)};
+    Session s{get<std::string>(j, "game", ""), get<std::string>(j, "profile", ""), get<int64_t>(j, "started", 0), get<bool>(j, "full", false)};
     if (s.game.empty()) return {};
     return s;
 }
