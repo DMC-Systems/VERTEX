@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.7, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 is installed on a console, but no logs of it have been checked yet; alpha.5 to alpha.7 have not run on a console. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
+State of 0.1.0-alpha.8, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 is installed on a console, but no logs of it have been checked yet; alpha.5 to alpha.8 have not run on a console. alpha.3 ran on a real Switch V1 (firmware 23.6.0, emuMMC) on 2027-01-01; the H column comes from its logs and files.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -24,7 +24,8 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Brightness, volume, wireless, pairing, sleep, restart, power off | x | x | mock | - | |
 | Screenshot from the control center | x | x | - | - | VERTEX screens only |
 | Boot sound and menu music | x | x | x | - | |
-| Emulators in the process of an installed game (full memory), resume after HOME | x | x | mock | - | experimental; one installed game or game card needed |
+| Emulators in the process of an installed game (full memory), resume after HOME | x | x | mock | - | experimental |
+| Emulators as an applet with the memory of an application, no installed game needed | x | x | mock | - | experimental; HOME closes the emulator |
 | NSP/XCI installation | - | - | - | - | recognised and refused |
 | File manager, themes, overclocking, own video recording, achievements | - | - | - | - | not in this version |
 
@@ -51,7 +52,7 @@ All cores and emulators compile and link. No game has been started with them on 
 | Arcade | fbneo | zip 7z (FinalBurn Neo sets) | some sets |
 | Neo Geo | fbneo | zip 7z (FinalBurn Neo sets) | yes, neogeo.zip |
 
-These start in the process of an installed game because they need its memory. Stand-alone emulators, all **experimental**:
+These need the memory of a full application, see above. Stand-alone emulators, all **experimental**:
 
 | System | Emulator | Formats | BIOS needed | Expectation on a Switch V1 |
 | --- | --- | --- | --- | --- |

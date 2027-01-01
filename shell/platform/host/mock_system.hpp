@@ -44,8 +44,9 @@ public:
     std::vector<Event> poll() override { auto e = events; events.clear(); return e; }
     bool launch_native(uint64_t id, const std::string &u, std::string &err) override { last_launch = std::to_string(id); last_argv = u; if (!launch_ok) err = "mock"; return launch_ok; }
     bool launch_nro(const std::string &p, const std::string &a, std::string &err) override { last_launch = p; last_argv = a; if (!launch_ok) err = "mock"; return launch_ok; }
-    std::vector<uint64_t> last_hosts; std::string last_host_user, paused_args;
-    bool launch_application(const std::string &p, const std::string &a, const std::vector<uint64_t> &h, const std::string &u, bool, std::string &err) override { last_launch = "app:" + p; last_argv = a; last_hosts = h; last_host_user = u; if (!launch_ok) err = "mock"; return launch_ok; }
+    std::vector<uint64_t> last_hosts; uint64_t last_title = 0; bool titles_ok = true; std::string last_host_user, paused_args;
+    uint64_t usable_title(const std::vector<uint64_t> &h) override { last_hosts = h; return titles_ok && !h.empty() ? h[0] : 0; }
+    bool launch_application(const std::string &p, const std::string &a, uint64_t h, const std::string &u, bool, std::string &err) override { last_launch = "app:" + p; last_argv = a; last_title = h; last_host_user = u; if (!launch_ok) err = "mock"; return launch_ok; }
     std::string suspended_arguments() override { return paused_args; }
     bool resume() override { last_launch = "resume"; return true; }
     bool close_suspended() override { paused = 0; return true; }

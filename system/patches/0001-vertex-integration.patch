@@ -97,10 +97,20 @@ index 4f51b9f..ea29b96 100644
      //////////////////////
  
 diff --git a/projects/uLoader/source/ul/loader/loader_Target.cpp b/projects/uLoader/source/ul/loader/loader_Target.cpp
-index 4cf7a18..19d9e5b 100755
+index 4cf7a18..3231ee2 100755
 --- a/projects/uLoader/source/ul/loader/loader_Target.cpp
 +++ b/projects/uLoader/source/ul/loader/loader_Target.cpp
-@@ -404,6 +404,11 @@ namespace ul::loader {
+@@ -136,7 +136,8 @@ namespace ul::loader {
+             void *heap_addr = nullptr;
+             auto heap_size = ComputeMaximumHeapSize(is_auto_gameplay_recording);
+ 
+-            if(SelfIsApplet()) {
++            // VERTEX: an applet with the memory of an application shares it with no other applet
++            if(SelfIsApplet() && (heap_size < 1_GB)) {
+                 if(applet_heap_size > 0) {
+                     const auto requested_heap_size = AlignUp<2_MB>(applet_heap_size);
+                     if(heap_size > requested_heap_size) {
+@@ -404,6 +405,11 @@ namespace ul::loader {
  
          NX_NORETURN void LoadTargetImpl() {
              if(g_TargetInput.target_once && (g_TargetTimes >= 1)) {
@@ -113,7 +123,7 @@ index 4cf7a18..19d9e5b 100755
                  if(strlen(target_opt.nro_argv) == 0) {
                      util::CopyToStringBuffer(target_opt.nro_argv, target_opt.nro_path);
 diff --git a/projects/uSystem/source/main.cpp b/projects/uSystem/source/main.cpp
-index 2d6aca3..db79645 100644
+index 2d6aca3..5ae4060 100644
 --- a/projects/uSystem/source/main.cpp
 +++ b/projects/uSystem/source/main.cpp
 @@ -14,6 +14,7 @@
@@ -153,7 +163,7 @@ index 2d6aca3..db79645 100644
      }
  
      void ApplicationVerifyMain(void *ctx_raw) {
-@@ -793,8 +797,13 @@ namespace {
+@@ -793,30 +797,28 @@ namespace {
                              break;
                          }
                          case ul::smi::SystemMessage::LaunchHomebrewApplication: {
@@ -167,11 +177,13 @@ index 2d6aca3..db79645 100644
  
                              if(app::IsActive()) {
                                  return ul::ResultApplicationActive;
-@@ -802,21 +811,16 @@ namespace {
-                             if(!accountUidIsValid(&g_SelectedUser)) {
+                             }
+-                            if(!accountUidIsValid(&g_SelectedUser)) {
++                            // VERTEX: no title named means a library applet with the memory of an application, which needs no user
++                            if((host_app_id != ul::os::InvalidApplicationId) && !accountUidIsValid(&g_SelectedUser)) {
                                  return ul::ResultInvalidSelectedUser;
                              }
--
+ 
 -                            u64 hb_application_takeover_program_id;
 -                            {
 -                                ul::ScopedLock lk(g_ConfigLock);
@@ -179,10 +191,8 @@ index 2d6aca3..db79645 100644
 -                                if(hb_application_takeover_program_id == ul::os::InvalidApplicationId) {
 -                                    return ul::ResultNoHomebrewTakeoverApplication;
 -                                }
-+                            if(host_app_id == ul::os::InvalidApplicationId) {
-+                                return ul::ResultNoHomebrewTakeoverApplication;
-                             }
- 
+-                            }
+-
                              g_ActionQueue.push_back({
                                  .type = ActionType::LaunchHomebrewApplication,
                                  .launch_homebrew_application = {
@@ -194,7 +204,7 @@ index 2d6aca3..db79645 100644
                                  }
                              });
                              break;
-@@ -952,6 +956,16 @@ namespace {
+@@ -952,6 +954,16 @@ namespace {
                              });
                              break;
                          }
@@ -211,7 +221,7 @@ index 2d6aca3..db79645 100644
                          case ul::smi::SystemMessage::OpenControllerKeyRemapping: {
                              u32 npad_style_set;
                              HidNpadJoyHoldType hold_type;
-@@ -1051,7 +1065,7 @@ namespace {
+@@ -1051,7 +1063,7 @@ namespace {
                      }
      
                      // TODO (new): consider not asserting and sending the error result to uMenu instead? same for various other asserts in this code...
@@ -220,13 +230,45 @@ index 2d6aca3..db79645 100644
  
                      g_LastLibraryAppletLaunchedNotMenu = true;
                      
-@@ -1074,7 +1088,14 @@ namespace {
+@@ -1063,6 +1075,31 @@ namespace {
+             }
+             case ActionType::LaunchHomebrewApplication: {
+                 if(!la::IsActive()) {
++                    const auto exefs_path = action.launch_homebrew_application.wide_address_space ? "/vertex/bin/loader/application39" : "/vertex/bin/loader/application";
++
++                    // VERTEX: PM and the loader take memory group and pool from the program's own metadata. With the metadata of an
++                    // application, a library applet gets the memory of one, and no title has to be installed.
++                    if(action.launch_homebrew_application.app_id == ul::os::InvalidApplicationId) {
++                        UL_LOG_INFO("Launching homebrew '%s' as library applet with application memory...", action.launch_homebrew_application.app_target_input.nro_path);
++
++                        u64 hb_applet_takeover_program_id;
++                        {
++                            ul::ScopedLock lk(g_ConfigLock);
++                            UL_ASSERT_TRUE(g_Config.GetEntry(ul::cfg::ConfigEntryId::HomebrewAppletTakeoverProgramId, hb_applet_takeover_program_id));
++                        }
++
++                        const auto applet_rc = ecs::RegisterLaunchAsApplet(hb_applet_takeover_program_id, 0, exefs_path, &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input));
++                        if(R_FAILED(applet_rc)) {
++                            UL_LOG_WARN("Unable to launch homebrew as application: %s", ul::util::FormatResultDisplay(applet_rc).c_str());
++                            g_LastHomebrewApplicationLaunchTick = 0;
++                            return true;
++                        }
++
++                        g_LastLibraryAppletLaunchedNotMenu = true;
++                        g_ExpectsLoaderChooseOutput = false;
++                        return true;
++                    }
++
+                     UL_LOG_INFO("Launching homebrew '%s' over application 0x%016lX (target once: %s)...", action.launch_homebrew_application.app_target_input.nro_path, action.launch_homebrew_application.app_id, action.launch_homebrew_application.app_target_input.target_once ? "true" : "false");
+ 
+                     // Query the NACP of the underlying application (we need to determine if it uses auto game recording)
+@@ -1074,7 +1111,14 @@ namespace {
                          action.launch_homebrew_application.app_target_input.is_auto_game_recording = true;
                      }
  
 -                    UL_RC_ASSERT(ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, "/ulaunch/bin/uLoader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser));
 +                    // VERTEX: a failed start must lead back to the shell, not take the HOME menu down
-+                    const auto launch_rc = ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, action.launch_homebrew_application.wide_address_space ? "/vertex/bin/loader/application39" : "/vertex/bin/loader/application", &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser);
++                    const auto launch_rc = ecs::RegisterLaunchAsApplication(action.launch_homebrew_application.app_id, exefs_path, &action.launch_homebrew_application.app_target_input, sizeof(action.launch_homebrew_application.app_target_input), g_SelectedUser);
 +                    if(R_FAILED(launch_rc)) {
 +                        UL_LOG_WARN("Unable to launch homebrew as application: %s", ul::util::FormatResultDisplay(launch_rc).c_str());
 +                        g_LastHomebrewApplicationLaunchTick = 0;
@@ -236,7 +278,7 @@ index 2d6aca3..db79645 100644
  
                      // Store target input of the launched application
                      g_LastHomebrewApplicationLaunchTarget = action.launch_homebrew_application.app_target_input;
-@@ -1188,6 +1209,7 @@ namespace {
+@@ -1188,6 +1232,7 @@ namespace {
      }
  
      void MainLoop() {
@@ -244,7 +286,7 @@ index 2d6aca3..db79645 100644
          HandleGeneralChannelMessage();
          HandleAppletMessage();
          HandleMenuMessage();
-@@ -1269,11 +1291,15 @@ namespace {
+@@ -1269,11 +1314,15 @@ namespace {
                      }
                  }
  
@@ -261,7 +303,7 @@ index 2d6aca3..db79645 100644
              }
          }
  
-@@ -1599,6 +1625,9 @@ namespace ams {
+@@ -1599,6 +1648,9 @@ namespace ams {
      // uSystem handles basic qlaunch functionality since it is the back-end of the project, communicating with uMenu when neccessary
  
      void Main() {

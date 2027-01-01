@@ -340,23 +340,23 @@ bool SwitchSystem::launch_nro(const std::string &path, const std::string &argv, 
     return true;
 }
 
-bool SwitchSystem::launch_application(const std::string &path, const std::string &argv, const std::vector<uint64_t> &hosts, const std::string &user, bool wide, std::string &err) {
-    if (path.size() >= ul::loader::NroPathSize || argv.size() >= ul::loader::NroArgvSize) { err = "path"; return false; }
-    AccountUid u;
-    if (!parse(user, u)) { err = "user"; return false; }
-    u64 host = 0; Result rc = 1;
-    for (auto id : hosts) {
-        if (R_SUCCEEDED(rc = nsCheckApplicationLaunchVersion(id))) { host = id; break; }
+uint64_t SwitchSystem::usable_title(const std::vector<uint64_t> &titles) {
+    for (auto id : titles) {
+        Result rc = nsCheckApplicationLaunchVersion(id);
+        if (R_SUCCEEDED(rc)) return id;
         UL_LOG_WARN("Launch version check of %016lX: %s", id, code(rc).c_str());
     }
-    // The check is about the game, which does not run here: only its process is
-    // used. Whether the title may start is still decided by Horizon.
-    if (!host && !hosts.empty()) host = hosts[0];
-    if (!host) { err = code(rc); return false; }
-    UL_LOG_INFO("Starting '%s' in place of %016lX", path.c_str(), host);
+    return 0;
+}
+
+bool SwitchSystem::launch_application(const std::string &path, const std::string &argv, uint64_t title, const std::string &user, bool wide, std::string &err) {
+    if (path.size() >= ul::loader::NroPathSize || argv.size() >= ul::loader::NroArgvSize) { err = "path"; return false; }
+    AccountUid u{};
+    if (title && !parse(user, u)) { err = "user"; return false; }
+    UL_LOG_INFO("Starting '%s' in place of %016lX", path.c_str(), title);
     auto t = std::make_unique<ul::loader::TargetInput>(ul::loader::TargetInput::Create(path, argv, true, std::string("")));
-    rc = send(SystemMessage::SetSelectedUser, [&](Writer &w) { w.Push(u); });
-    if (R_SUCCEEDED(rc)) rc = send(SystemMessage::LaunchHomebrewApplication, [&](Writer &w) { w.PushData(t.get(), sizeof *t); w.Push(host); w.Push(u32(wide)); });
+    Result rc = title ? send(SystemMessage::SetSelectedUser, [&](Writer &w) { w.Push(u); }) : 0;
+    if (R_SUCCEEDED(rc)) rc = send(SystemMessage::LaunchHomebrewApplication, [&](Writer &w) { w.PushData(t.get(), sizeof *t); w.Push(u64(title)); w.Push(u32(wide)); });
     if (R_FAILED(rc)) { err = code(rc); return false; }
     send(SystemMessage::TerminateMenu);
     return true;

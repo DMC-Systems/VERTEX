@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.8 (2027-01-01)
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- The large emulators (DS, 3DS, PSP, Wii U, N64, Dreamcast, GameCube, Wii, PS2, Saturn, arcade) no longer need an installed Switch game or a game card. If there is no title that Horizon lets start, they run as an applet with the memory of an application. HOME then closes the emulator instead of pausing it
+- A start that ends within ten seconds is reported as failed
+
 ## 0.1.0-alpha.7 (2027-01-01)
 
 Compiled and tested on a PC, not yet tested on a console.

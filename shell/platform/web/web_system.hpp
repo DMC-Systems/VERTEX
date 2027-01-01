@@ -63,7 +63,8 @@ public:
         return true;
     }
     bool resume() override { start(paused); return true; }
-    bool launch_application(const std::string &nro, const std::string &argv, const std::vector<uint64_t> &, const std::string &, bool, std::string &err) override { return launch_nro(nro, argv, err); }
+    uint64_t usable_title(const std::vector<uint64_t> &t) override { return t.empty() ? 0 : t[0]; }
+    bool launch_application(const std::string &nro, const std::string &argv, uint64_t, const std::string &, bool, std::string &err) override { return launch_nro(nro, argv, err); }
     bool launch_nro(const std::string &nro, const std::string &argv, std::string &) override {
         // argv: "<core>" -c "<config>" "<rom>"
         auto e = argv.rfind('"'), b = argv.rfind('"', e - 1);

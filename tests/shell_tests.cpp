@@ -157,10 +157,18 @@ int main(int argc, char **argv) {
             r.app.test_details("3ds-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive && r.sys.last_launch.empty()); r.press(kB); r.step(10);
             r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60); CHECK(!r.alive && r.sys.last_launch == "resume"); CHECK(exists(p.state() + "/session.json"));
         }
-        {   // no title installed: nothing starts behind the user's back
-            Rig r(gl, g, assets, root, [&](MockSystem &s) { s.cold = false; s.user = s.list[0].id; }); r.boot(Screen::Home);
-            r.app.test_details("3ds-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive && r.sys.last_launch.empty()); r.press(kA); r.step(10);
-            r.app.test_details("n64-1"); r.step(10); r.press(kA); r.step(60); CHECK(r.alive); r.press(kA); r.step(60); CHECK(!r.alive && r.sys.last_launch == p.cores() + "/mupen64plus_next_libretro_libnx.nro");
+        for (bool none : {true, false}) {   // no title installed, or none that Horizon lets start: an applet with full memory
+            for (std::string id : {"n64-1", "3ds-1"}) {
+                remove_tree(p.state() + "/session.json");
+                Rig r(gl, g, assets, root, [&](MockSystem &s) { if (none) { s.cold = false; s.user = s.list[0].id; } else { some(s); s.titles_ok = false; } s.last_title = 7; }); r.boot(Screen::Home);
+                r.app.test_details(id); r.step(10); r.press(kA); r.step(60);
+                CHECK(!r.alive && r.sys.last_launch.starts_with("app:") && r.sys.last_title == 0);
+            }
+        }
+        {   // a start that ended at once is reported without a word from Horizon
+            write_file_atomic(p.state() + "/session.json", R"({"game":"n64-1","profile":"00000000000000000000000000000001","started":)" + std::to_string(time(nullptr)) + R"(,"full":true})");
+            Rig r(gl, g, assets, root, some); r.boot(Screen::Home); r.step(10); r.press(kA); r.step(60);
+            CHECK(r.sys.last_launch == p.cores() + "/mupen64plus_next_libretro_libnx.nro");
         }
         {   // a failed start in place of a title: cores can go on without one
             for (std::string id : {"n64-1", "3ds-1"}) {

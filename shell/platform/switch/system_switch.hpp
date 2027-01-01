@@ -35,7 +35,8 @@ public:
     std::vector<Event> poll() override;
     bool launch_native(uint64_t title_id, const std::string &user, std::string &err) override;
     bool launch_nro(const std::string &path, const std::string &argv, std::string &err) override;
-    bool launch_application(const std::string &path, const std::string &argv, const std::vector<uint64_t> &hosts, const std::string &user, bool wide, std::string &err) override;
+    uint64_t usable_title(const std::vector<uint64_t> &titles) override;
+    bool launch_application(const std::string &path, const std::string &argv, uint64_t title, const std::string &user, bool wide, std::string &err) override;
     std::string launch_failure() override;
     std::string suspended_arguments() override { return st_.suspended_hb_target_ipt.IsValid() ? st_.suspended_hb_target_ipt.nro_argv : ""; }
     bool resume() override;

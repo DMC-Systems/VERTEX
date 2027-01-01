@@ -66,7 +66,10 @@ public:
     // Runs an emulator with the memory of a full application. Horizon only
     // starts installed titles that way, so the process of one of `hosts` is
     // borrowed. The title itself, its saves and its mods are not touched.
-    virtual bool launch_application(const std::string &path, const std::string &argv, const std::vector<uint64_t> &hosts, const std::string &user, bool wide, std::string &err) = 0;
+    // The first of these titles that Horizon would start now, 0 if none.
+    virtual uint64_t usable_title(const std::vector<uint64_t> &titles) = 0;
+    // With the memory of an application: in place of that title, or as an applet if it is 0.
+    virtual bool launch_application(const std::string &path, const std::string &argv, uint64_t title, const std::string &user, bool wide, std::string &err) = 0;
     virtual bool resume() = 0;
     virtual bool close_suspended() = 0;
     virtual bool open(External e) = 0;

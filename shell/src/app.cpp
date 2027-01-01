@@ -79,7 +79,8 @@ void App::load() {
     // An emulator session ended by coming back here.
     if (auto s = take_session(paths_)) {
         return_user_ = s->profile;
-        if (s->full) failed_ = s->game;
+        // A start that ends at once has failed, whatever Horizon says about it.
+        if (s->full) { failed_ = s->game; if (!suspended_ && time(nullptr) - s->started < 10) start_failed_ = true; }
         Profile p(paths_, s->profile);
         p.load();
         auto &t = p.stats(s->game);
@@ -311,17 +312,12 @@ void App::do_play(const std::string &id, bool applet) {
     case LaunchError::BiosMissing: message(L("BIOS nötig", "BIOS required"), std::string(L("Für dieses System wird eine eigene BIOS-Datei unter /vertex/bios gebraucht. Eine davon genügt: ", "This system needs your own BIOS file in /vertex/bios. One of these is enough: ")) + p.detail); return;
     case LaunchError::WriteFailed: message(L("SD-Karte nicht beschreibbar", "SD card not writable"), L("Die Startkonfiguration konnte nicht geschrieben werden.", "The launch configuration could not be written.")); return;
     }
-    // The big emulators run in place of an installed title, with its memory.
+    // The big emulators run in place of an installed title that Horizon lets
+    // start. Without one they run as an applet with the same memory; HOME then
+    // closes them instead of pausing them.
     bool full = p.application && !applet;
-    auto hosts = full ? host_titles() : std::vector<uint64_t>{};
     std::string host_user = user_ != "guest" ? user_ : users_.empty() ? "" : users_[0].id;
-    if (full && (hosts.empty() || host_user.empty())) {
-        std::string why = L("Dieser Emulator braucht den Arbeitsspeicher eines richtigen Spiels. Horizon gibt ihn nur frei, wenn mindestens ein Switch-Spiel installiert ist oder eine Spielkarte steckt.", "This emulator needs the memory of a real game. Horizon only grants it if at least one Switch game is installed or a game card is inserted.");
-        if (p.standalone) { message(L("Switch-Spiel nötig", "Switch game required"), why); return; }
-        ask({L("Mit wenig Arbeitsspeicher starten?", "Start with little memory?"), why + L(" Ohne kann das Spiel abbrechen oder gar nicht starten.", " Without it the game may close or not start at all."),
-             {{L("Trotzdem starten", "Start anyway"), [this, id] { do_play(id, true); }, icon::play_, false}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});
-        return;
-    }
+    uint64_t title = full && !host_user.empty() ? sys_.usable_title(host_titles()) : 0;
     if (suspended_ && (g->native() || full)) {
         std::string name;
         for (auto &x : lib_.all()) if (running(x)) name = x.title;
@@ -332,14 +328,14 @@ void App::do_play(const std::string &id, bool applet) {
     }
     if (profile_ && !g->native()) { auto &s = profile_->stats(id); s.launches++; s.last_played = time(nullptr); profile_->save(); }
     auto user = user_;
-    leave([this, p, id, user, full, hosts, host_user](std::string &err) {
+    leave([this, p, id, user, full, title, host_user](std::string &err) {
         if (p.native) {
             if (sys_.launch_native(p.title_id, user, err)) return true;
             err = L("Horizon lässt dieses Spiel gerade nicht starten. Prüfe im originalen HOME-Menü, ob es dort startet. Code: ", "Horizon does not let this game start right now. Check in the original HOME menu whether it starts there. Code: ") + err;
             return false;
         }
         begin_session(paths_, {id, user, int64_t(time(nullptr)), full});
-        if (full ? sys_.launch_application(p.nro, p.argv, hosts, host_user, p.wide, err) : sys_.launch_nro(p.nro, p.argv, err)) return true;
+        if (full ? sys_.launch_application(p.nro, p.argv, title, host_user, p.wide, err) : sys_.launch_nro(p.nro, p.argv, err)) return true;
         take_session(paths_);
         return false;
     }, cover_key(*g));
@@ -350,8 +346,8 @@ void App::launch_failed() {
     std::string title = L("Spiel wurde beendet", "The game closed"), why = L("Die Software ließ sich nicht starten oder wurde unerwartet beendet.", "The software could not start or closed unexpectedly.");
     if (auto c = sys_.launch_failure(); !c.empty()) why += " (" + c + ")";
     if (!g) { message(title, why); return; }
-    if (emulator(info(g->platform))) { message(title, why + L(" Dieser Emulator braucht ein installiertes Switch-Spiel, das sich selbst starten lässt.", " This emulator needs an installed Switch game that can start itself.")); return; }
-    ask({title, why + L(" Dieser Emulator kann es auch mit wenig Arbeitsspeicher versuchen, ohne ein Switch-Spiel.", " This emulator can also try with little memory, without a Switch game."),
+    if (emulator(info(g->platform))) { message(title, why); return; }
+    ask({title, why + L(" Dieser Emulator kann es auch mit wenig Arbeitsspeicher versuchen.", " This emulator can also try with little memory."),
          {{L("Mit wenig Speicher starten", "Start with little memory"), [this, id = failed_] { do_play(id, true); }, icon::play_, false}, {L("Abbrechen", "Cancel"), nullptr, 0, false}}, icon::circle_alert_});
 }
 

@@ -1,4 +1,4 @@
-- DS, PSP, Wii U and the other large emulators no longer stop with error 2016-0172. If the start still fails, VERTEX offers DS and PSP a start with little memory
+- The large emulators (DS, 3DS, PSP, Wii U, GameCube and more) no longer need an installed Switch game. HOME then closes them instead of pausing them
 - Switch entries without game data that only showed a number as their name are hidden
 - 3DS and other games in .zip and .7z archives are unpacked and recognised while uploading
 - The question for the system now also offers 3DS, GameCube, Wii, Wii U, PS2, Saturn and PlayStation
