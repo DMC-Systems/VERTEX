@@ -33,6 +33,7 @@ hekate -> Atmosphère -> Horizon OS (emuMMC)
 | `/vertex/cores`, `/vertex/emulators` | RetroArch cores and stand-alone emulators |
 | `/vertex/games`, `/vertex/bios`, `/vertex/saves/<profile>/<system>` | user data |
 | `/vertex/state` | failed start counter, last fallback reason, frame times, shell errors |
+| `/vertex/update` | update that waits for the next start |
 | `/vertex/system` | logs and cache of the system service |
 
 ## Starting emulators
@@ -40,6 +41,12 @@ hekate -> Atmosphère -> Horizon OS (emuMMC)
 Small cores run as a library applet with about 440 MB of memory. Larger emulators need an application. Horizon only starts applications for installed titles, so the system service overrides the code of one installed title (or game card) for a single start with the VERTEX loader and then loads the emulator into that process. The title's files, saves and mods are not touched, and the override ends with the process. Mario Kart 8 Deluxe is only used if nothing else is installed. Cemu needs a 39-bit address space and has a loader of its own (`/vertex/bin/loader/application39`).
 
 The shell recognises a paused emulator by the ROM path in its arguments and continues it. RetroArch cores use the profile's folders in `/vertex/saves`; stand-alone emulators use `/switch/<name>`.
+
+## Updates
+
+`core/src/update.cpp` unpacks a package to `/vertex/update/files`, accepts only VERTEX paths, compares every SHA-256 checksum and writes `/vertex/update/ready`. Files in use cannot be replaced, so the system service moves them into place at the next start, before it uses anything, and keeps the old ones in `/vertex/update/old`. These are renames only; after a power loss the next start finishes the job. If the new version fails three starts, the old files return. The checksums protect against damage, not against a forged package: a package is trusted because it comes from the GitHub repository over HTTPS or from the person who entered the PIN.
+
+Release files: `VERTEX-<version>.zip` (complete) and `VERTEX-<version>-update-from-<previous>.zip` (small). The release text needs the English points under `### Highlights`; German points can follow in a hidden block `<!-- de ... -->`. `release/whats_new.*.txt` holds the same points for packages sent from a PC.
 
 ## Boot guard
 

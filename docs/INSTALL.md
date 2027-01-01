@@ -58,7 +58,9 @@ Remove `/atmosphere/contents/0100000000001000/exefs.nsp` (and `exefs.nsp.vertex-
 
 ## 5. Update VERTEX
 
-Unzip the new package over the old one. Games, saves and settings are not part of the package and stay. VERTEX never updates Horizon OS, Atmosphère or hekate.
+On the console (from alpha.4 on): *Store > Updates* shows a new version with its notes and installs it with one button. The package comes from GitHub, if there is a public release, or from your PC: start the server under *Store > Install games* and upload the ZIP in the browser. VERTEX checks every file, restarts and goes back to the previous version by itself if the new one fails to start three times.
+
+With a card reader: unzip the new package over the old one. Games, saves and settings are not part of the package and stay. VERTEX never updates Horizon OS, Atmosphère or hekate.
 
 ## 6. BIOS files and emulators
 
@@ -67,7 +69,7 @@ VERTEX contains no BIOS files. Use files from your own devices and send them thr
 | System | File | Needed? |
 | --- | --- | --- |
 | PlayStation 2 | the BIOS of your PS2, any file name (4 MB) | yes |
-| Saturn | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin` | yes |
+| Saturn | `mpr-17933.bin` or `sega_101.bin` | yes |
 | Neo Geo | `neogeo.zip` | yes |
 | Dreamcast | `dc_boot.bin`, `dc_flash.bin` | optional |
 | PlayStation, Mega-CD, PC Engine CD, FDS | see the game page in VERTEX | partly |

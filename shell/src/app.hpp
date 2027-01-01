@@ -10,6 +10,7 @@
 #include <vertex/launch.hpp>
 #include <vertex/library.hpp>
 #include <vertex/settings.hpp>
+#include <vertex/update.hpp>
 #include <vertex/webserver.hpp>
 #include <boot_animation.hpp>
 #include <atomic>
@@ -63,6 +64,9 @@ public:
     void test_user(const std::string &id) { select_user(id); }
     const Audio &test_audio() const { return audio_; }
     bool loaded() const { return loaded_; }
+    void test_release(const std::string &json) { if (auto r = newest_release(json, VERTEX_VERSION)) { release_ = *r; upd_ = Upd::Available; } }
+    void test_install() { install_update(); }
+    int test_update() const { return int(upd_.load()); }
     bool idle() { return loaded_ && !tex_.pending(); }
     Screen screen() const { return screen_; }
     Library &library() { return lib_; }
@@ -143,7 +147,14 @@ private:
     void server(bool on);
     void save_settings();
     void screenshot();
-    void check_update();
+    enum class Upd { None, Checking, Current, Unreachable, Available, Received, Downloading, Preparing, Ready, Failed };
+    void check_update(bool quiet = false);
+    void install_update();
+    void run_checker(std::function<void()> work);
+    void clean_update();
+    std::string receive_package(const std::string &path);
+    void draw_update(Rect r);
+    std::string update_error(const std::string &code) const;
     void snd(int id) { if (settings_.sounds) audio_.tone(id); }
     void handle_events();
     void handle_imports();
@@ -173,13 +184,18 @@ private:
 
     std::thread loader_, covers_, checker_;
     std::atomic<float> progress_{0};
-    std::atomic<bool> loaded_{false}, quit_{false}, native_dirty_{false}, checking_{false};
+    std::atomic<bool> loaded_{false}, quit_{false}, native_dirty_{false};
     std::mutex cover_m_, box_m_;
     std::condition_variable cover_cv_;
     std::vector<Game> cover_todo_;
     std::set<std::string> cover_tried_;
     std::vector<std::string> fresh_covers_;     // from the worker, texture keys to reload
-    std::string update_result_;                 // from the checker thread
+    std::atomic<Upd> upd_{Upd::None};           // written by the checker and the web server thread
+    std::atomic<float> upd_progress_{0};
+    std::atomic<bool> upd_news_{false}, upd_cancel_{false};
+    Release release_;                           // guarded by box_m_; no url: the package is on the card
+    std::string upd_error_;
+    bool upd_checked_ = false; double reboot_at_ = 0;
 
     Screen screen_ = Screen::Boot, back_ = Screen::Home;
     float enter_ = 1, dt_ = 0;

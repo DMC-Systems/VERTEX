@@ -77,6 +77,8 @@ def write(out, names):
 sums = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())}
 texts = {
     "vertex/cores/filters/Scanline2x.filt": "filter = scanline2x\n",
+    "vertex/whats_new.de.txt": (ROOT / "release/whats_new.de.txt").read_text(),
+    "vertex/whats_new.en.txt": (ROOT / "release/whats_new.en.txt").read_text(),
     "vertex/version.txt": version + "\n",
     "vertex/SHA256SUMS": "".join(f"{h}  {n}\n" for n, h in sums.items()),
 }
@@ -86,4 +88,5 @@ write(dist / f"VERTEX-{version}.zip", list(sums))
 if previous:
     with zipfile.ZipFile(previous) as z:
         old = {n: hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n in sums}
-    write(dist / f"VERTEX-{version}-update.zip", [n for n in sums if sums[n] != old.get(n)])
+        base = z.read("vertex/version.txt").decode().strip()
+    write(dist / f"VERTEX-{version}-update-from-{base}.zip", [n for n in sums if sums[n] != old.get(n)])

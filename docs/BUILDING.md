@@ -9,7 +9,7 @@ python3 tools/build_gamedb.py --help      # creates out/data/games.vxdb from lib
 WORK=/path/to/libretro tools/build_cores.sh
 WORK=/path/to/ports tools/build_emulators.sh     # Linux host with devkitPro, not in Docker
 CORES=/path/to/libretro/nro EMULATORS=/path/to/ports/out PPSSPP_ASSETS=/path/to/libretro/ppsspp/assets \
-  PREVIOUS=dist/VERTEX-<previous>.zip tools/build_all.sh   # dist/VERTEX-<version>.zip and -update.zip
+  PREVIOUS=dist/VERTEX-<previous>.zip tools/build_all.sh   # dist/VERTEX-<version>.zip and -update-from-<previous>.zip
 ```
 
 Core sources (check these out in `$WORK`; `$WORK/libs.txt` maps core name to static library, see `tools/cores.txt`):
@@ -53,6 +53,7 @@ python3 audio/tools/make_audio.py MuseScore_General_Full.sf2 out/audio audio/ass
 ```sh
 cmake -S . -B out/host && cmake --build out/host -j4
 out/host/core_tests
+out/host/guard_tests                       # boot guard and update steps of the system service
 out/host/shell/shell_tests out/romfs
 out/host/shell/shell_render out/romfs <sample data> <output folder> [width height en]
 # Browser version of the shell: docs/BROWSER.md

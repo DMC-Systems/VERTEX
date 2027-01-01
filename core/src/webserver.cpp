@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Small HTTP/1.1 server for one trusted browser on the local network.
 // Request bodies are streamed to the SD card, never buffered as a whole.
+#include <vertex/update.hpp>
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
 #include <algorithm>
@@ -463,6 +464,12 @@ std::string WebServer::finish_upload(const std::string &id, const std::string &p
     std::lock_guard io(u->io);
     if (u->cancelled) return err(404, "not_found");
     if (u->received != u->size) return err(409, "incomplete");
+    if (cfg_.on_package && u->set.empty() && extension(u->name) == "zip" && read_package(u->path)) {
+        auto e = cfg_.on_package(u->path);
+        { std::lock_guard lk(mutex_); uploads_.erase(u->id); }
+        remove_tree(u->path);
+        return dump({{"status", e.empty() ? "update_ready" : "rejected"}, {"error", e}, {"game", ""}, {"missing", json::array()}, {"candidates", json::array()}});
+    }
     auto forced = platform_from_key(platform);
     ImportResult r;
     {

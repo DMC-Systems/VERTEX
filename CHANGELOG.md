@@ -9,6 +9,8 @@ Compiled and tested on a PC, not yet tested on a console. No game has been start
 - Large emulators start with the memory of a full application by borrowing the process of an installed Switch game; the game, its saves and its mods are not changed
 - HOME pauses such an emulator and the same game continues from the library
 - Arcade and Neo Geo sets are recognised by their file name and get their real title; PS2 BIOS files are recognised by content
+- Software update page under Store > Updates: shows a new version with its notes and installs it on request. Packages come from GitHub (public releases only) or from a PC through the installer page
+- An update that does not start three times in a row is taken back automatically
 - Settings > Games & emulators: faster Nintendo DS emulation (experimental)
 - Boot sound in time with the boot animation, leading straight into the menu music
 - Menu music (2:47 minutes, endless) in all menus, silent in games and emulators

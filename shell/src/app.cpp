@@ -71,6 +71,11 @@ void App::load() {
         for (auto &g : lib_.all()) if (!g.native() && args.find("\"" + paths_.games() + "/" + g.file + "\"") != args.npos) suspended_game_ = g.id;
     }
     set_native();
+    // A package that was sent but not installed yet.
+    if (auto i = read_package(package_path(paths_))) {
+        if (compare_versions(i->version, VERTEX_VERSION) > 0) { release_ = {*i, "", ""}; upd_ = Upd::Received; }
+        else remove_tree(package_path(paths_));
+    }
     // An emulator session ended by coming back here.
     if (auto s = take_session(paths_)) {
         return_user_ = s->profile;
@@ -401,6 +406,7 @@ void App::server(bool on) {
     c.ip = st_.ip; c.index_html = index_html_;
     c.free_space = [this] { return sys_.storage().sd_free; };
     c.create_big_file = [this](const std::string &p, uint64_t n) { return sys_.create_big_file(p, n); };
+    c.on_package = [this](const std::string &p) { return receive_package(p); };
     web_ = std::make_unique<WebServer>(lib_, importer_, c);
     if (!web_->start()) { web_.reset(); message(L("Server startet nicht", "Server did not start"), L("Port 8080 ist belegt oder das Netzwerk ist nicht bereit.", "Port 8080 is in use or the network is not ready.")); }
 }
@@ -429,31 +435,99 @@ void App::handle_imports() {
     if (busy != awake_) { awake_ = busy; sys_.keep_awake(busy); }
 }
 
-void App::check_update() {
-    if (checking_) return;
-    if (!st_.online) { message(L("Keine Internetverbindung", "No internet connection"), L("Verbinde die Konsole zuerst mit dem Internet.", "Connect the console to the internet first.")); return; }
-    if (checker_.joinable()) checker_.join();
-    checking_ = true;
-    auto work = [this] {
-        std::string body, res;
-        if (!sys_.http_get("https://api.github.com/repos/DMC-Systems/VERTEX/releases/latest", body, 1u << 20)) res = L("Es ist keine öffentliche Version abrufbar.", "No public release could be reached.");
-        else {
-            auto j = nlohmann::json::parse(body, nullptr, false);
-            std::string tag = j.is_object() && j.contains("tag_name") && j["tag_name"].is_string() ? j["tag_name"].get<std::string>() : "";
-            if (!tag.empty() && tag[0] == 'v') tag.erase(0, 1);
-            if (tag.empty()) res = L("Es ist keine öffentliche Version abrufbar.", "No public release could be reached.");
-            else if (tag == VERTEX_VERSION) res = L("VERTEX ist auf dem neuesten Stand.", "VERTEX is up to date.");
-            else res = std::string(L("Version ", "Version ")) + tag + L(" ist auf GitHub verfügbar. VERTEX installiert Updates nicht selbst und ändert nie Horizon OS, Atmosphère oder Hekate.", " is available on GitHub. VERTEX does not install updates itself and never changes Horizon OS, Atmosphère or Hekate.");
-        }
-        std::lock_guard l(box_m_);
-        update_result_ = res;
-        checking_ = false;
-    };
+// ---- updates ------------------------------------------------------------
+// Found on GitHub or sent from the PC; installed only when the user says so.
+
+void App::run_checker(std::function<void()> work) {
 #ifdef VERTEX_SINGLE_THREAD
     work();
 #else
-    checker_ = std::thread(work);
+    if (checker_.joinable()) checker_.join();
+    checker_ = std::thread(std::move(work));
 #endif
+}
+
+void App::check_update(bool quiet) {
+    auto s = upd_.load();
+    if (s == Upd::Checking || s >= Upd::Received) { if (s != Upd::Failed) return; }
+    if (!st_.online) { if (!quiet) message(L("Keine Internetverbindung", "No internet connection"), L("Verbinde die Konsole zuerst mit dem Internet.", "Connect the console to the internet first.")); return; }
+    upd_ = Upd::Checking;
+    run_checker([this, quiet] {
+        if (quiet) clean_update();
+        std::string body;
+        // Not /latest: GitHub leaves out pre-releases there.
+        if (!sys_.http_get("https://api.github.com/repos/DMC-Systems/VERTEX/releases?per_page=10", body, 4u << 20)) { upd_ = quiet ? Upd::None : Upd::Unreachable; return; }
+        write_file_atomic(paths_.state() + "/update_check", std::to_string(time(nullptr)));
+        if (auto r = newest_release(body, VERTEX_VERSION)) {
+            { std::lock_guard l(box_m_); release_ = *r; }
+            upd_ = Upd::Available;
+            upd_news_ = quiet;
+        } else upd_ = Upd::Current;
+    });
+}
+
+// Runs once the new version has proved that it starts.
+void App::clean_update() {
+    auto dir = paths_.update();
+    for (auto n : {"/applied", "/old", "/files", "/list.txt", "/download.zip"}) if (exists(dir + n)) remove_tree(dir + n);
+}
+
+// From the web server thread.
+std::string App::receive_package(const std::string &path) {
+    auto i = read_package(path);
+    if (!i) return "not_a_package";
+    if (compare_versions(i->version, VERTEX_VERSION) < 0) return "older_version";
+    auto s = upd_.load();
+    if (s == Upd::Checking || s == Upd::Downloading || s == Upd::Preparing || s == Upd::Ready) return "update_running";
+    make_dirs(paths_.update());
+    auto to = package_path(paths_);
+    if (exists(to)) remove_tree(to);
+    if (rename(path.c_str(), to.c_str())) return "write_failed";
+    { std::lock_guard l(box_m_); release_ = {*i, "", ""}; }
+    upd_ = Upd::Received;
+    upd_news_ = true;
+    return "";
+}
+
+void App::install_update() {
+    auto s = upd_.load();
+    if (s != Upd::Available && s != Upd::Received && s != Upd::Failed) return;
+    Release r;
+    { std::lock_guard l(box_m_); r = release_; upd_error_.clear(); }
+    if (sys_.storage().sd_free < r.info.size * 5 / 2 + (256ull << 20)) { message(L("Zu wenig Speicherplatz", "Not enough space"), L("Für das Update müssen vorübergehend ", "The update temporarily needs ") + format_size(r.info.size * 5 / 2 + (256ull << 20)) + L(" auf der SD-Karte frei sein.", " of free space on the SD card.")); return; }
+    upd_progress_ = 0;
+    upd_cancel_ = false;
+    upd_ = r.url.empty() ? Upd::Preparing : Upd::Downloading;
+    sys_.keep_awake(true);
+    run_checker([this, r] {
+        auto fail = [this](const std::string &e) { { std::lock_guard l(box_m_); upd_error_ = e; } upd_ = Upd::Failed; sys_.keep_awake(false); };
+        auto zip = package_path(paths_);
+        if (!r.url.empty()) {
+            make_dirs(paths_.update());
+            zip = paths_.update() + "/download.zip";
+            bool ok = sys_.http_download(r.url, zip, [&](uint64_t n) { if (r.info.size) upd_progress_ = float(double(n) / double(r.info.size)); return !quit_ && !upd_cancel_; });
+            if (!ok) { if (exists(zip)) remove_tree(zip); fail(upd_cancel_ ? "cancelled" : "download_failed"); return; }
+            upd_ = Upd::Preparing;
+            upd_progress_ = 0;
+            if (!r.sha256.empty() && file_sha256(zip, [this](uint64_t a, uint64_t b) { upd_progress_ = .3f * float(double(a) / double(std::max<uint64_t>(b, 1))); return !quit_; }) != r.sha256) { remove_tree(zip); fail("damaged_package"); return; }
+        }
+        float from = upd_progress_;
+        auto e = stage_update(paths_, zip, VERTEX_VERSION, [&](uint64_t a, uint64_t b) { upd_progress_ = from + (1 - from) * float(double(a) / double(std::max<uint64_t>(b, 1))); return !quit_; });
+        if (!e.empty()) { fail(e); return; }
+        remove_tree(zip);
+        upd_ = Upd::Ready;
+    });
+}
+
+std::string App::update_error(const std::string &c) const {
+    if (c == "cancelled") return L("Abgebrochen. Es wurde nichts verändert.", "Cancelled. Nothing was changed.");
+    if (c == "download_failed") return L("Der Download ist abgebrochen. Prüfe die Internetverbindung.", "The download stopped. Check the internet connection.");
+    if (c == "damaged_package" || c == "not_a_package") return L("Das Paket ist beschädigt. Es wurde nichts verändert.", "The package is damaged. Nothing was changed.");
+    if (c == "foreign_file") return L("Das Paket enthält Dateien, die nicht zu VERTEX gehören, und wurde abgelehnt.", "The package holds files that do not belong to VERTEX and was refused.");
+    if (c == "wrong_base") return L("Dieses kleine Update passt nicht zu deiner Version. Nimm das vollständige Paket.", "This small update does not fit your version. Use the full package.");
+    if (c == "older_version") return L("Das Paket ist älter als die installierte Version.", "The package is older than the installed version.");
+    if (c == "already_installed") return L("Diese Version ist schon vollständig installiert.", "This version is already completely installed.");
+    return L("Die Dateien konnten nicht auf die SD-Karte geschrieben werden.", "The files could not be written to the SD card.");
 }
 
 void App::screenshot() {
@@ -509,10 +583,21 @@ bool App::frame(const Input &raw, double now, int x, int y, int w, int h, uint32
     }
     if (loaded_ && screen_ != Screen::Boot) {
         handle_imports();
-        std::vector<std::string> fresh; std::string upd;
-        { std::lock_guard l(box_m_); fresh.swap(fresh_covers_); upd.swap(update_result_); }
+        std::vector<std::string> fresh;
+        { std::lock_guard l(box_m_); fresh.swap(fresh_covers_); }
         for (auto &k : fresh) tex_.forget(k);
-        if (!upd.empty()) message(L("VERTEX-Update", "VERTEX update"), upd);
+        if (upd_news_.exchange(false)) { std::lock_guard l(box_m_); toast("VERTEX " + release_.info.version + L(" ist verfügbar", " is available"), icon::download_); }
+        if (healthy_ && !upd_checked_) {
+            upd_checked_ = true;
+            if (auto u = paths_.update() + "/undone"; exists(u)) { remove_tree(u); message(L("Update zurückgenommen", "Update taken back"), L("Die neue Version ist dreimal nicht gestartet. VERTEX hat die vorherige Version wiederhergestellt.", "The new version did not start three times. VERTEX has restored the previous version.")); }
+            std::string t; read_file(paths_.state() + "/update_check", t);
+            bool due = settings_.auto_update_check && std::abs(double(time(nullptr)) - atof(t.c_str())) > 86400;
+            if (upd_ == Upd::None) { if (due && st_.online) check_update(true); else run_checker([this] { clean_update(); }); }
+        }
+        if (upd_ == Upd::Ready) {
+            if (reboot_at_ == 0) { reboot_at_ = now + 3; if (profile_) profile_->save(); save_settings(); }
+            else if (now > reboot_at_) { reboot_at_ = 1e18; if (web_) { web_->stop(); web_.reset(); } quiet_ = true; sys_.power(Power::Reboot); }
+        }
         if (lib_.revision() != seen_rev_) requery();
     }
     tex_.pump(dt_, screen_ == Screen::Boot ? 6 : 2);

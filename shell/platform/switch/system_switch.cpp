@@ -399,12 +399,10 @@ bool SwitchSystem::create_big_file(const std::string &path, uint64_t size) {
     return R_SUCCEEDED(fsFsCreateFile(fs, p, s64(size), FsCreateOption_BigFile));
 }
 
-bool SwitchSystem::http_get(const std::string &url, std::string &out, size_t limit) {
-    if (url.compare(0, 8, "https://")) return false;
-    auto *c = curl_easy_init();
-    if (!c) return false;
-    out.clear();
-    std::pair<std::string *, size_t> dst{&out, limit};
+namespace {
+CURL *https_request(const std::string &url) {
+    auto *c = url.compare(0, 8, "https://") ? nullptr : curl_easy_init();
+    if (!c) return nullptr;
     curl_easy_setopt(c, CURLOPT_URL, url.c_str());
     curl_easy_setopt(c, CURLOPT_USERAGENT, "VERTEX");
     curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
@@ -413,12 +411,45 @@ bool SwitchSystem::http_get(const std::string &url, std::string &out, size_t lim
     curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 8L);
-    curl_easy_setopt(c, CURLOPT_TIMEOUT, 30L);
     curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, curl_progress);
+    return c;
+}
+struct Download { FILE *f; uint64_t done; const std::function<bool(uint64_t)> &progress; };
+size_t curl_to_file(char *p, size_t s, size_t n, void *user) {
+    auto &d = *static_cast<Download *>(user);
+    size_t k = fwrite(p, 1, s * n, d.f);
+    d.done += k;
+    return k == s * n && d.progress(d.done) ? k : 0;
+}
+}
+
+bool SwitchSystem::http_get(const std::string &url, std::string &out, size_t limit) {
+    auto *c = https_request(url);
+    if (!c) return false;
+    out.clear();
+    std::pair<std::string *, size_t> dst{&out, limit};
+    curl_easy_setopt(c, CURLOPT_TIMEOUT, 30L);
     curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, curl_write);
     curl_easy_setopt(c, CURLOPT_WRITEDATA, &dst);
     bool ok = curl_easy_perform(c) == CURLE_OK;
+    curl_easy_cleanup(c);
+    return ok;
+}
+
+bool SwitchSystem::http_download(const std::string &url, const std::string &path, const std::function<bool(uint64_t)> &progress) {
+    auto *c = https_request(url);
+    if (!c) return false;
+    Download d{fopen(path.c_str(), "wb"), 0, progress};
+    if (!d.f) { curl_easy_cleanup(c); return false; }
+    setvbuf(d.f, nullptr, _IOFBF, 1 << 20);
+    curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 1000L);          // no overall limit, but a dead connection ends
+    curl_easy_setopt(c, CURLOPT_LOW_SPEED_TIME, 30L);
+    curl_easy_setopt(c, CURLOPT_BUFFERSIZE, 256L * 1024);
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, curl_to_file);
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &d);
+    bool ok = curl_easy_perform(c) == CURLE_OK;
+    ok = fclose(d.f) == 0 && ok;
     curl_easy_cleanup(c);
     return ok;
 }

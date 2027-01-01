@@ -1,0 +1,4 @@
+- Zwölf neue Systeme: N64, DS, 3DS, GameCube, Wii, Wii U, PSP, PS2, Saturn, Dreamcast, Arcade und Neo Geo. 3DS, GameCube, Wii, Wii U, PS2 und Saturn sind experimentell.
+- Start-Sound und Hintergrundmusik im Menü, in Spielen ist sie still
+- Updates direkt auf der Konsole: vom PC übers Heimnetz oder von GitHub
+- BIOS-Dateien werden erkannt und an die richtige Stelle gelegt

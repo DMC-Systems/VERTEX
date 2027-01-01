@@ -275,6 +275,7 @@ void App::top_bar(int tab) {
         auto c = i == tab ? kText : kDim.mix(kText, it.t);
         g_.icon(t.ic, x + 32, r.cy(), 29, c);
         g_.text(S, 25, x + 56, r.cy() + 9.f, label, c);
+        if (t.s == Screen::Store && (upd_ == Upd::Available || upd_ == Upd::Received)) { g_.circle(r.r() - 12, r.y + 14, 9, light()); g_.glow({r.r() - 21, r.y + 5, 18, 18}, 9, 12, accent(.8f)); }
         if (it.clicked && i != tab) { snd(1); go(t.s); }
         x += w + 6;
     }
@@ -757,9 +758,7 @@ void App::draw_store() {
         break;
     }
     case StorePage::Updates: {
-        title("Updates");
-        v.push_back({Row::Action, "VERTEX", VERTEX_VERSION, L("Auf GitHub nach einer neuen Version suchen", "Check GitHub for a new version"), [this] { check_update(); }});
-        for (auto &g : lib_.all()) if (g.native()) v.push_back({Row::Info, g.title, g.has_update ? L("Update nötig", "Update required") : g.version.empty() ? "" : "v" + g.version, "", nullptr, 0, nullptr, false, 1});
+        draw_update(main);
         break;
     }
     case StorePage::Homebrew:
@@ -776,13 +775,75 @@ void App::draw_store() {
         title(L("Verwalten", "Manage"), format_size(storage_.sd_free) + L(" frei auf der SD-Karte", " free on the SD card"));
         auto all = lib_.all();
         std::sort(all.begin(), all.end(), [](auto &a, auto &b) { return a.size > b.size; });
-        for (auto &g : all) { auto id = g.id; v.push_back({Row::Action, g.title, g.size ? format_size(g.size) : "", info(g.platform).name, [this, id] { if (auto c = lib_.find(id)) game_menu(*c); }}); }
+        for (auto &g : all) { auto id = g.id; v.push_back({Row::Action, g.title, g.native() && g.has_update ? L("Update nötig", "Update required") : g.size ? format_size(g.size) : "", info(g.platform).name + (g.native() && !g.version.empty() ? "  •  v" + g.version : std::string()), [this, id] { if (auto c = lib_.find(id)) game_menu(*c); }}); }
         if (v.empty()) empty_state(list, icon::folder_, L("Nichts zu verwalten", "Nothing to manage"), L("Installierte Spiele erscheinen hier mit ihrer Größe.", "Installed games appear here with their size."));
     }
     }
     if (!v.empty()) rows("st" + std::to_string(int(store_page_)), list, v);
     if (ui_.pressed(kB)) { snd(2); go(Screen::Home); return; }
     hint_bar({{"L/R", L("Bereich", "Section")}, {"B", L("Zurück", "Back")}, {"A", L("Auswählen", "Select")}});
+}
+
+void App::draw_update(Rect r) {
+    Release rel; std::string err;
+    { std::lock_guard l(box_m_); rel = release_; err = upd_error_; }
+    auto s = upd_.load();
+    g_.text(B, 38, r.x + 48, r.y + 78, L("Softwareupdate", "Software update"), kText);
+    g_.text(M, 25, r.r() - 48, r.y + 76, std::string(L("Installiert: ", "Installed: ")) + VERTEX_VERSION, kDim, Align::Right);
+    bool have = s == Upd::Available || s >= Upd::Received;
+    if (!have) {
+        const char *t = s == Upd::Checking ? L("Suche nach Updates …", "Checking for updates …") : s == Upd::Current ? L("VERTEX ist auf dem neuesten Stand", "VERTEX is up to date") : s == Upd::Unreachable ? L("Keine Version abrufbar", "No version available") : L("Nach Updates suchen", "Check for updates");
+        const char *d = s == Upd::Unreachable ? L("Auf GitHub ist keine öffentliche Version zu finden. Du kannst ein Update-Paket auch vom PC schicken: Starte unter „Spiele installieren“ den Server und lade das ZIP im Browser hoch.", "There is no public version on GitHub. You can also send an update package from your PC: start the server under \"Install games\" and upload the ZIP in the browser.")
+                                              : L("VERTEX sucht auf GitHub nach neuen Versionen. Ein Update-Paket kannst du auch vom PC über die Installer-Seite schicken.", "VERTEX looks for new versions on GitHub. You can also send an update package from your PC through the installer page.");
+        g_.icon(s == Upd::Current ? icon::check_ : icon::refresh_cw_, r.cx(), r.y + 290, 96, s == Upd::Current ? kGood : light());
+        g_.text(B, 36, r.cx(), r.y + 400, t, kText, Align::Center);
+        float y = r.y + 454;
+        for (auto &l : g_.wrap(M, 26, d, 900, 4)) { g_.text(M, 26, r.cx(), y, l, kDim, Align::Center); y += 38; }
+        if (s != Upd::Checking && button("up-go", {r.cx() - 190, r.y + 640, 380, 92}, L("Jetzt suchen", "Check now"), icon::refresh_cw_, true)) check_update();
+        return;
+    }
+    // what it is
+    Rect b{r.x + 48, r.y + 116, r.w - 96, 150};
+    g_.fill(b, 26, {.105f, .075f, .185f, .9f}, {.06f, .042f, .115f, .9f}); g_.border(b, 26, 1.8f, light(.45f), accent(.25f));
+    g_.fill({b.x + 26, b.y + 23, 104, 104}, 24, accent().mix({0, 0, 0, 1}, .35f), accent().mix({0, 0, 0, 1}, .7f)); g_.icon(icon::download_, b.x + 78, b.cy(), 56, kText);
+    g_.text(B, 36, b.x + 160, b.y + 66, "VERTEX " + rel.info.version, kText);
+    g_.text(M, 25, b.x + 160, b.y + 108, std::string("DMC Systems  •  ") + (rel.info.size ? format_size(rel.info.size) + "  •  " : "") + (rel.url.empty() ? L("vom PC empfangen", "received from your PC") : L("auf GitHub verfügbar", "available on GitHub")), kDim);
+    // what is new
+    g_.text(B, 28, r.x + 52, r.y + 322, L("Was ist neu?", "What's new"), light());
+    auto &notes = de_ ? rel.info.notes_de : rel.info.notes_en;
+    float y = r.y + 372, end = r.y + 636;
+    bool cut = false;
+    for (size_t p = 0; p < notes.size() && !cut;) {
+        auto e = std::min(notes.find('\n', p), notes.size());
+        auto ls = g_.wrap(M, 26, notes.substr(p, e - p), r.w - 150, 3);
+        if (y + float(ls.size()) * 36 > end) { cut = true; break; }
+        g_.circle(r.x + 62, y - 9, 5, light());
+        for (auto &l : ls) { g_.text(M, 26, r.x + 86, y, l, kText); y += 36; }
+        y += 8;
+        p = e + 1;
+    }
+    if (cut) g_.text(M, 24, r.x + 86, y, L("… und mehr", "… and more"), kDim);
+    if (notes.empty()) g_.text(M, 26, r.x + 52, y, L("Für dieses Paket gibt es keine Beschreibung.", "This package has no description."), kDim);
+    // action
+    float by = r.y + 714;
+    if (s == Upd::Downloading || s == Upd::Preparing || s == Upd::Ready) {
+        float p = s == Upd::Ready ? 1.f : std::clamp(upd_progress_.load(), 0.f, 1.f);
+        g_.text(S, 27, r.x + 52, by + 4, s == Upd::Downloading ? L("Wird geladen …", "Downloading …") : s == Upd::Preparing ? L("Wird geprüft und vorbereitet …", "Checking and preparing …") : L("Fertig. Die Konsole startet jetzt neu.", "Done. The console restarts now."), kText);
+        float right = s == Upd::Downloading ? r.r() - 320 : r.r() - 52;
+        g_.text(S, 27, right, by + 4, std::to_string(int(p * 100)) + " %", kDim, Align::Right);
+        Rect bar{r.x + 52, by + 30, right - r.x - 52, 16}, full{bar.x, bar.y, std::max(16.f, bar.w * p), 16};
+        g_.fill(bar, 8, {.12f, .09f, .2f, 1}); g_.fill(full, 8, light(), accent()); g_.glow(full, 8, 14, accent(.5f));
+        if (s == Upd::Downloading && button("up-stop", {r.r() - 280, by - 26, 232, 84}, L("Abbrechen", "Cancel"), icon::x_)) upd_cancel_ = true;
+        return;
+    }
+    bool bad = s == Upd::Failed;
+    std::string t = bad ? update_error(err) : L("Spiele, Spielstände und Einstellungen bleiben erhalten. Horizon OS, Atmosphère und hekate werden nicht verändert.", "Games, saves and settings are kept. Horizon OS, Atmosphère and hekate are not changed.");
+    float ty = by + 4;
+    for (auto &l : g_.wrap(M, 24, t, r.w - 560, 3)) { g_.text(M, 24, r.x + 52, ty, l, bad ? kBad : kDim); ty += 33; }
+    if (button("up-go", {r.r() - 448, by - 26, 400, 96}, bad ? L("Erneut versuchen", "Try again") : L("Jetzt installieren", "Install now"), icon::download_, true))
+        ask({de_ ? "VERTEX " + rel.info.version + " installieren?" : "Install VERTEX " + rel.info.version + "?",
+             L("Lass die Konsole eingeschaltet, am besten am Ladekabel. Sie startet danach von selbst neu.", "Keep the console switched on, ideally on the charger. It restarts by itself afterwards.") + std::string(suspended_ ? L(" Das pausierte Spiel wird dabei beendet, speichere vorher.", " The paused game will be closed, save it first.") : ""),
+             {{L("Installieren", "Install"), [this] { install_update(); }, icon::download_, false}, {L("Später", "Later"), nullptr, 0, false}}, icon::download_});
 }
 
 // ---- apps --------------------------------------------------------------
@@ -971,7 +1032,8 @@ std::vector<Row> App::settings_rows(SettingsPage p) {
         inf(L("Systeminformationen", "System information"), "VERTEX " VERTEX_VERSION);
         inf("Horizon OS", info_.firmware);
         inf("Atmosphère", info_.atmosphere + (info_.emummc ? "  •  emuMMC" : "  •  sysMMC"));
-        act(L("Update überprüfen", "Check for update"), checking_ ? L("Suche läuft …", "Checking …") : "", 0, [this] { check_update(); });
+        act(L("Update überprüfen", "Check for update"), upd_ == Upd::Available || upd_ == Upd::Received ? L("Verfügbar", "Available") : "", 0, [this] { store_page_ = StorePage::Updates; go(Screen::Store); check_update(); });
+        tog(L("Automatisch nach Updates suchen", "Check for updates automatically"), settings_.auto_update_check, 0, [this] { settings_.auto_update_check = !settings_.auto_update_check; save_settings(); }, L("Einmal am Tag auf GitHub. Installiert wird nur, wenn du es startest.", "Once a day on GitHub. Nothing is installed unless you start it."));
         act(L("Sprache", "Language"), settings_.language == "auto" ? L("Wie Konsole", "Same as console") : settings_.language == "de" ? "Deutsch" : "English", 1, [this] {
             auto o = [this](const char *k, const char *l) { return Option{l, [this, k] { settings_.language = k; save_settings(); }, settings_.language == k ? icon::check_ : 0u, false}; };
             ask({L("Sprache", "Language"), "", {o("auto", L("Wie Konsole", "Same as console")), o("de", "Deutsch"), o("en", "English")}, icon::languages_});

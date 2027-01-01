@@ -16,6 +16,7 @@ struct Paths {
     std::string emulators() const { return root + "/emulators"; }
     std::string card() const { return root.substr(0, root.rfind('/')); }   // where /switch lies
     std::string state() const { return root + "/state"; }
+    std::string update() const { return root + "/update"; }
     std::string config() const { return root + "/config"; }
     std::string profiles() const { return root + "/profiles"; }
     std::string library_file() const { return root + "/library.json"; }

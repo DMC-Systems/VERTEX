@@ -1,6 +1,7 @@
 // Unit tests with synthetic files. No copyrighted data is used or needed.
 #include <vertex/importer.hpp>
 #include <vertex/launch.hpp>
+#include <vertex/update.hpp>
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
 #include <arpa/inet.h>
@@ -187,9 +188,35 @@ static void test_db(const char *path) {
     CHECK(imp.import_file(put("s2", zip({{"Tetris.gb", gb(false)}})), "tetris.zip").ident.platform == Platform::GB);
 }
 
+static void test_update() {
+    auto lt = [](const char *a, const char *b) { return compare_versions(a, b) < 0 && compare_versions(b, a) > 0; };
+    CHECK(lt("0.1.0-alpha.4", "0.1.0-alpha.10") && lt("0.1.0-alpha.9", "0.1.0-beta.1") && lt("0.1.0-beta.2", "0.1.0") && lt("0.1.0", "0.1.1-alpha.1") && lt("0.9", "0.10") && compare_versions("1.0", "1.0.0") == 0);
+    CHECK(file_sha256(put("sha", "abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"); CHECK(file_sha256(put("sha", S(1000, 'a'))) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+    auto sha = [](const S &d) { return file_sha256(put("sha", d)); };
+    Paths p{tmp + "/card/vertex"}; CHECK(p.create()); const S exe = "atmosphere/contents/0100000000001000/exefs.nsp"; S big; for (int i = 0; i < 700000; i++) big += char(uint32_t(i) * 7919u >> 5);
+    auto pack = [&](std::vector<std::pair<S, S>> f, const S &v, std::vector<std::pair<S, S>> rest = {}) { S sums; for (auto &[n, d] : f) sums += sha(d) + "  " + n + "\n"; for (auto &[n, d] : rest) sums += sha(d) + "  " + n + "\n"; f.push_back({"vertex/version.txt", v + "\n"}); f.push_back({"vertex/SHA256SUMS", sums}); f.push_back({"vertex/whats_new.de.txt", "- Eins\n- **Zwei**\n"}); return put("pkg.zip", zip(f)); };
+    auto stage = [&](const S &z) { return stage_update(p, z, "0.1.0-alpha.4", nullptr); };
+    auto z = pack({{exe, "sys"}, {"vertex/bin/shell/main", big}, {"lib/uamrt.dnro", "u"}}, "0.1.0-alpha.5");
+    auto i = read_package(z); CHECK(i && i->version == "0.1.0-alpha.5" && i->notes_de == "Eins\nZwei"); CHECK(!read_package(put("no.zip", zip({{"a.gb", gb(false)}})))); CHECK(!read_package(put("no.zip", "PK")));
+    CHECK(stage(z).empty()); S a, l; CHECK(read_file(p.update() + "/files/vertex/bin/shell/main", a) && a == big); CHECK(read_file(p.update() + "/list.txt", l) && l.ends_with(exe + "\n") && exists(p.update() + "/ready"));
+    CHECK(!exists(p.card() + "/" + exe));                               // nothing is moved while the console runs
+    // small package: fits only on top of the files it leaves out
+    auto small = pack({{"vertex/bin/shell/main", "v6"}}, "0.1.0-alpha.6", {{exe, "sys"}}); CHECK(stage(small) == "wrong_base" && !exists(p.update() + "/ready"));
+    make_dirs(p.card() + "/atmosphere/contents/0100000000001000"); write_file_atomic(p.card() + "/" + exe, "sys"); write_file_atomic(p.root + "/SHA256SUMS", sha("sys") + "  " + exe + "\n"); CHECK(stage(small).empty()); CHECK(read_file(p.update() + "/list.txt", l) && l.find(exe) == S::npos);
+    for (S n : {"atmosphere/package3", "bootloader/hekate_ipl.ini", "vertex/games/x.gb", "vertex/../atmosphere/package3", "vertex/bin/../../x", "switch/other.nro", "atmosphere/contents/0100152000022000/exefs.nsp"}) CHECK(stage(pack({{n, "x"}}, "0.1.0-alpha.5")) == "foreign_file");
+    CHECK(stage(pack({{"vertex/bin/a", "x"}}, "0.1.0-alpha.3")) == "older_version"); CHECK(!exists(p.update() + "/ready"));
+    S raw; auto bad = pack({{"vertex/bin/a", big}}, "0.1.0-alpha.5"); read_file(bad, raw); raw[raw.size() / 3] ^= 1; CHECK(stage(put("bad.zip", raw)) == "damaged_package" && !exists(p.update() + "/ready") && !exists(p.update() + "/files"));
+    uint32_t rng = 7; for (int k = 0; k < 300; k++) { S x = raw; for (int q = 0; q < 4; q++) { rng = rng * 1664525 + 1013904223; x[x.size() - 1 - (rng >> 8) % 600] = char(rng >> 3); } read_package(put("fz.zip", x)); stage(tmp + "/fz.zip"); }
+    CHECK(stage_update(p, bad, "0.1.0-alpha.4", [](uint64_t, uint64_t) { return false; }) == "cancelled");
+    auto rel = [](const S &v, const S &extra = "") { return "{\"tag_name\":\"v" + v + "\",\"prerelease\":true,\"body\":\"Intro\\n### Highlights\\n- One\\n- Two\\n### Downloads\\n- no\\n<!-- de\\n- Eins\\n-->\",\"assets\":[{\"name\":\"VERTEX-" + v + ".zip\",\"size\":9,\"digest\":\"sha256:ab\",\"browser_download_url\":\"https://github.com/o/" + v + "\"}" + extra + "]}"; };
+    auto r = newest_release("[" + rel("0.1.0-alpha.3") + "," + rel("0.1.0-alpha.6") + "," + rel("0.1.0-alpha.5") + "]", "0.1.0-alpha.4"); CHECK(r && r->info.version == "0.1.0-alpha.6" && r->info.notes_en == "One\nTwo" && r->info.notes_de == "Eins" && r->sha256 == "ab" && r->info.size == 9);
+    r = newest_release("[" + rel("0.1.0-alpha.5", ",{\"name\":\"VERTEX-0.1.0-alpha.5-update-from-0.1.0-alpha.4.zip\",\"browser_download_url\":\"https://github.com/o/small\"}") + "]", "0.1.0-alpha.4"); CHECK(r && r->url == "https://github.com/o/small");
+    CHECK(!newest_release("[" + rel("0.1.0-alpha.4") + "]", "0.1.0-alpha.4")); CHECK(!newest_release("{\"message\":\"Not Found\"}", "0.1.0-alpha.4")); CHECK(!newest_release("x", "1"));
+}
+
 int main(int argc, char **argv) {
     char t[] = "/tmp/vertex-test-XXXXXX"; tmp = mkdtemp(t);
-    struct { const char *n; std::function<void()> f; } tests[] = {{"names", test_names}, {"identify", test_identify}, {"library", test_library}, {"server", test_server}, {"database", [&] { test_db(argc > 1 ? argv[1] : "out/data/games.vxdb"); }}};
+    struct { const char *n; std::function<void()> f; } tests[] = {{"names", test_names}, {"identify", test_identify}, {"library", test_library}, {"server", test_server}, {"update", test_update}, {"database", [&] { test_db(argc > 1 ? argv[1] : "out/data/games.vxdb"); }}};
     for (auto &x : tests) { int b = failures; x.f(); printf("%s %s\n", failures == b ? "ok  " : "FAIL", x.n); }
     remove_tree(tmp);
     printf("%d checks, %d failures\n", checks, failures);

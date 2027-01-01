@@ -23,6 +23,8 @@ struct WebServerConfig {
     // Creates an empty file able to hold `size` bytes. On FAT32 the console
     // uses Horizon's concatenation files above 4 GiB. Null: not possible.
     std::function<bool(const std::string &, uint64_t)> create_big_file;
+    // A VERTEX package arrived. Takes the file over or returns an error code.
+    std::function<std::string(const std::string &path)> on_package;
     bool allow_non_private_clients = false;         // tests only
     uint64_t reserve = 256ull << 20;                // space that always stays free
 };

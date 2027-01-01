@@ -23,7 +23,7 @@ VERTEX itself is GPL-2.0-only (see LICENSE). Source code: this repository and th
 | melonDS | core | GPL-3.0 |
 | [YabaSanshiro NX](https://github.com/Thorhax/yabasanshiro-nx) | stand-alone emulator (Saturn) | GPL-2.0 |
 | [Nezumiiruka](https://github.com/PalindromicBreadLoaf/nezumiiruka) (Dolphin) | stand-alone emulator (GameCube, Wii) | GPL-2.0-or-later |
-| [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) (Azahar/Citra) | stand-alone emulator (3DS) | GPL-2.0 |
+| [Dekopon](https://github.com/PalindromicBreadLoaf/dekopon) (Azahar/Citra) | stand-alone emulator (3DS) | GPL-3.0 |
 | [ARMSX2-NX](https://github.com/PalindromicBreadLoaf/ARMSX2-NX) (PCSX2) | stand-alone emulator (PS2), file name `yadokari.nro` | GPL-3.0 |
 | [Cemu-nx](https://github.com/NaGaa95/Cemu-nx) (Cemu) | stand-alone emulator (Wii U) | MPL-2.0 |
 | [libuamrt](https://github.com/PalindromicBreadLoaf/libuamrt) with Mesa 26.3.0 | shader compiler `/lib/uamrt.dnro` used by Dekopon | see project, Mesa: MIT |

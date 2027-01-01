@@ -50,6 +50,7 @@ public:
     void report_healthy() override;
     bool create_big_file(const std::string &path, uint64_t size) override;
     bool http_get(const std::string &url, std::string &out, size_t limit) override;
+    bool http_download(const std::string &url, const std::string &path, const std::function<bool(uint64_t)> &progress) override;
     void start_audio(std::function<void(int16_t *, size_t)> pull) override;
     void stop_audio() override;
 

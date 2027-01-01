@@ -1,0 +1,344 @@
+diff --git a/cmake/switch/Deko3DDependencies.cmake b/cmake/switch/Deko3DDependencies.cmake
+index c498d5f1..50d2dbe3 100644
+--- a/cmake/switch/Deko3DDependencies.cmake
++++ b/cmake/switch/Deko3DDependencies.cmake
+@@ -49,7 +49,7 @@ if(NINTENDO_SWITCH2)
+   set(DEKO3D_LIBRARY "${DEVKITPRO}/libounce/lib/libdrako3d.a")
+   foreach(_drako3d_file "${DEKO3D_INCLUDE_DIR}/drako3d.h" "${DEKO3D_INCLUDE_DIR}/drako3d.hpp" "${DEKO3D_LIBRARY}")
+     if(NOT EXISTS "${_drako3d_file}")
+-      message(FATAL_ERROR "drako3d not found: ${_drako3d_file} (dist/switch/build-switch2.sh installs it)")
++      message(FATAL_ERROR "drako3d not found: ${_drako3d_file} (install ouncebrew's ounce-devkit)")
+     endif()
+   endforeach()
+   add_library(deko3d INTERFACE)
+diff --git a/dist/switch/README.md b/dist/switch/README.md
+index c44e76d7..3fec9d82 100644
+--- a/dist/switch/README.md
++++ b/dist/switch/README.md
+@@ -14,9 +14,6 @@ The build localizes its archives into one link object shared by native Vulkan
+ and Zink, while native NVC0 and Zink OpenGL are linked from the same SDK. The
+ resulting core contains all three rendering backends.
+ 
+-For the Deko3D core, the build installs the newest
+-`deko3d-*-switch-horizon-sdk.zip` from there over devkitPro's deko3d.
+-
+ ## LSFG-VK
+ 
+ LSFG support is built from `third_party/lsfg-vk`. Supply your own compatible
+diff --git a/dist/switch/build-switch2.sh b/dist/switch/build-switch2.sh
+index 311d1cea..8449ea7c 100644
+--- a/dist/switch/build-switch2.sh
++++ b/dist/switch/build-switch2.sh
+@@ -57,15 +57,6 @@ fi
+ cd "${ROOT}"
+ bash "${ROOT}/dist/switch/deps/prepare_submodules.sh"
+ bash "${ROOT}/dist/switch/deps/prepare_mesa_sdk_switch2.sh" "" "${MESA_SDK_ROOT}"
+-if [[ "${CEMU_SWITCH_DEKO3D_RUNTIME}" == ON ]]; then
+-	# mesa-nx's newest drako3d goes over devkitPro's
+-	DRAKO3D_SDK_ZIP="$(printf '%s\n' "${ROOT}"/../mesa-nx/dist/drako3d-*-switch2-horizon-sdk.zip | sort -V | tail -n 1)"
+-	if [[ -f "${DRAKO3D_SDK_ZIP}" ]] &&
+-		! bsdtar -xOf "${DRAKO3D_SDK_ZIP}" opt/devkitpro/libounce/drako3d.sha256 | (cd "${DEVKITPRO}" && sha256sum --check --status 2>/dev/null); then
+-		echo ">> Installing ${DRAKO3D_SDK_ZIP##*/}"
+-		bsdtar -xmf "${DRAKO3D_SDK_ZIP}" -C "${DEVKITPRO}" --strip-components 2
+-	fi
+-fi
+ 
+ cmake -S . -B "${BUILD_PATH}" -G Ninja \
+ 	-DCMAKE_TOOLCHAIN_FILE="${ROOT}/cmake/Toolchain-Switch2.cmake" \
+diff --git a/dist/switch/build.sh b/dist/switch/build.sh
+index e2428af3..64286d38 100644
+--- a/dist/switch/build.sh
++++ b/dist/switch/build.sh
+@@ -22,15 +22,7 @@ cd "${ROOT}"
+ 
+ bash "${ROOT}/dist/switch/deps/prepare_submodules.sh"
+ 
+-if [[ "$CEMU_SWITCH_DEKO3D_RUNTIME" == ON ]]; then
+-	# mesa-nx's newest deko3d goes over devkitPro's
+-	DEKO3D_SDK_ZIP="$(printf '%s\n' "${ROOT}"/../mesa-nx/dist/deko3d-*-switch-horizon-sdk.zip | sort -V | tail -n 1)"
+-	if [[ -f "${DEKO3D_SDK_ZIP}" ]] &&
+-		! bsdtar -xOf "${DEKO3D_SDK_ZIP}" opt/devkitpro/libnx/deko3d.sha256 | (cd "${DEVKITPRO}" && sha256sum --check --status 2>/dev/null); then
+-		echo ">> Installing ${DEKO3D_SDK_ZIP##*/}"
+-		bsdtar -xmf "${DEKO3D_SDK_ZIP}" -C "${DEVKITPRO}" --strip-components 2
+-	fi
+-else
++if [[ "$CEMU_SWITCH_DEKO3D_RUNTIME" != ON ]]; then
+ 	# mesa-nx's newest SDK, unless SWITCH_MESA_SDK_ROOT names an extracted one
+ 	if [[ -z "${SWITCH_MESA_SDK_ROOT:-}" ]]; then
+ 		MESA_SDK_ZIP="${CEMU_SWITCH_MESA_SDK_ZIP:-$(printf '%s\n' "${ROOT}"/../mesa-nx/dist/mesa-*-switch-unified-horizon-sdk.zip | sort -V | tail -n 1)}"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 4345e666..5e1542d5 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -318,6 +318,12 @@ if (PLATFORM_SWITCH)
+ 	# but before __appInit starts services. argvSetup is defined in a separate
+ 	# libnx object, so --wrap redirects the call from its runtime init object.
+ 	target_link_options(CemuBin PRIVATE "-Wl,--wrap=argvSetup")
++	if(ENABLE_DEKO3D AND NOT NINTENDO_SWITCH2)
++		# deko3d-on-libnx submission internals; drako3d on the Switch 2 does not use them.
++		target_link_options(CemuBin PRIVATE
++			"-Wl,--wrap=nvGpuChannelKickoff,--undefined=__wrap_nvGpuChannelKickoff"
++			"-Wl,--wrap=nvGpuChannelAppendEntry,--undefined=__wrap_nvGpuChannelAppendEntry")
++	endif()
+ 	if(NINTENDO_SWITCH2)
+ 		# nx2_platform.c and its link wraps (see nx2_platform.h); --wrap=atexit lets main_switch.cpp run drako3d's GPU
+ 		# release on the _Exit path. kaihen: kaiHEN's JIT provider.
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKCommon.h b/src/Cafe/HW/Latte/Renderer/Deko3D/DKCommon.h
+index 4b5c68a6..b7234e3e 100644
+--- a/src/Cafe/HW/Latte/Renderer/Deko3D/DKCommon.h
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKCommon.h
+@@ -3,10 +3,6 @@
+ #include "Common/precompiled.h"
+ #include <deko3d.hpp>
+ 
+-#ifndef DK_HORIZON_SDK
+-#error "devkitPro's deko3d lacks fixes that this renderer needs: install mesa-nx's deko3d SDK"
+-#endif
+-
+ namespace Deko3D
+ {
+ 	using u8 = uint8;
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKContext.cpp b/src/Cafe/HW/Latte/Renderer/Deko3D/DKContext.cpp
+index 89331cac..b36621f3 100644
+--- a/src/Cafe/HW/Latte/Renderer/Deko3D/DKContext.cpp
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKContext.cpp
+@@ -7,22 +7,9 @@
+ #include "DKCommon.h"
+ #include "Cafe/HW/Latte/Renderer/Deko3D/DKMemoryTracker.h"
+ 
+-#include <cstdarg>
+-
+ extern "C"
+ {
+ 	uint32_t __nx_nv_transfermem_size = 32 * 1024 * 1024;
+-
+-	// deko3d reports GPU errors and failed submissions here
+-	void dk_release_note(const char* format, ...)
+-	{
+-		char message[512];
+-		va_list args;
+-		va_start(args, format);
+-		std::vsnprintf(message, sizeof(message), format, args);
+-		va_end(args);
+-		cemuLog_log(LogType::Force, "{}", message);
+-	}
+ }
+ 
+ namespace Deko3D
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKFrameGenerator.cpp b/src/Cafe/HW/Latte/Renderer/Deko3D/DKFrameGenerator.cpp
+index 5773dcb2..b3c48cee 100644
+--- a/src/Cafe/HW/Latte/Renderer/Deko3D/DKFrameGenerator.cpp
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKFrameGenerator.cpp
+@@ -482,8 +482,12 @@ namespace Deko3D
+ 					break;
+ 				}
+ 
++				// deko3d lays out 6..8 rows with one-gob tiles but describes the image with two, which would
++				// reach into the next image of the block: ask for the tile of the layout.
+ 				dk::ImageLayoutMaker{g_dk_context->GetDevice()}
+-					.setFlags(DkImageFlags_UsageLoadStore)
++					.setFlags(DkImageFlags_UsageLoadStore |
++							  (image.extent.height <= 8 ? DkImageFlags_CustomTileSize : 0))
++					.setTileSize(DkTileSize_OneGob)
+ 					.setFormat(GetImageFormat(image.format))
+ 					.setDimensions(image.extent.width, image.extent.height)
+ 					.initialize(layouts[i]);
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKImage.cpp b/src/Cafe/HW/Latte/Renderer/Deko3D/DKImage.cpp
+index 9c662d33..d16d9382 100644
+--- a/src/Cafe/HW/Latte/Renderer/Deko3D/DKImage.cpp
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKImage.cpp
+@@ -55,10 +55,22 @@ namespace Deko3D
+ 											 DkImageType type, u32 depth, u32 mipLevels, bool zeroFill)
+ 	{
+ 		auto result = std::make_unique<DKImage>();
++		const bool compressed = format >= DkImageFormat_RGB_BC1 && format <= DkImageFormat_RGBA_BC7_Unorm_sRGB;
++		const u32 rows = compressed ? (height + 3) / 4 : height;
++		const u32 gobs = (rows + rows / 2 + 7) / 8;
++		u32 tile = gobs >= 16 ? 4 : gobs >= 8 ? 3
++								: gobs >= 4	  ? 2
++								: gobs >= 2	  ? 1
++											  : 0;
++		while (tile && rows <= (8u << (tile - 1)))
++			--tile;
++		// The tile size above is a tile height. deko3d applies a custom tile size of a 3D image to its tile depth, where
++		// the layout shrinks it to the depth but a view of mip 0 does not: let deko3d pick 3D tile depths itself.
+ 		auto maker = dk::ImageLayoutMaker{g_dk_context->GetDevice()}
+-			.setFlags(flags)
++			.setFlags(type == DkImageType_3D ? flags : flags | DkImageFlags_CustomTileSize)
+ 			.setType(type)
+ 			.setFormat(format)
++			.setTileSize(static_cast<DkTileSize>(tile))
+ 			.setDimensions(width, type == DkImageType_1DArray ? depth : height,
+ 						   type == DkImageType_CubemapArray ? depth / 6 : depth)
+ 			.setMipLevels(mipLevels);
+@@ -85,6 +97,7 @@ namespace Deko3D
+ 			dk::ImageLayout copyLayout;
+ 			maker.setType(type == DkImageType_1D ? DkImageType_2D : DkImageType_2DArray)
+ 				.setDimensions(width, 1, depth)
++				.setTileSize(DkTileSize_OneGob)
+ 				.initialize(copyLayout);
+ 			result->m_copyImage = std::make_unique<dk::Image>();
+ 			result->m_copyImage->initialize(copyLayout, memory, result->m_offset);
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKQueue.cpp b/src/Cafe/HW/Latte/Renderer/Deko3D/DKQueue.cpp
+new file mode 100644
+index 00000000..1cf53180
+--- /dev/null
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKQueue.cpp
+@@ -0,0 +1,84 @@
++// deko3d-on-libnx submission recovery (-Wl,--wrap=nvGpuChannelKickoff/AppendEntry in src/CMakeLists.txt). drako3d on
++// the Switch 2 does not submit through libnx's nvGpuChannel, and the Switch 2 build does not wrap it.
++#if !defined(__SWITCH2__)
++#include "DKCommon.h"
++#include "DKCommandBufferManager.h"
++#include "DKMemoryTracker.h"
++#include <switch.h>
++
++extern "C" Result __real_nvGpuChannelKickoff(NvGpuChannel* channel);
++extern "C" Result __real_nvGpuChannelAppendEntry(NvGpuChannel* channel, iova_t address, size_t commands, u32 flags, u32 threshold);
++
++namespace
++{
++	Result SubmitChannel(NvGpuChannel* channel)
++	{
++		constexpr Result timeout = MAKERESULT(Module_LibnxNvidia, LibnxNvidiaError_Timeout);
++		Result result = __real_nvGpuChannelKickoff(channel);
++		if (result != timeout || !channel->num_entries)
++			return result;
++
++		NvFence acceptedFence = channel->fence;
++		const auto healthy = [channel] {
++			NvNotification notification{};
++			return R_SUCCEEDED(nvioctlChannel_GetErrorNotification(channel->base.fd, &notification)) && !notification.status;
++		};
++		const u64 start = armGetSystemTick();
++		u32 retries = 0;
++		while (armTicksToNs(armGetSystemTick() - start) < 10'000'000'000ULL)
++		{
++			if (!healthy())
++				break;
++
++			const Result waitResult = nvFenceWait(&acceptedFence, 100'000);
++			if (waitResult == timeout)
++				continue;
++			if (R_FAILED(waitResult))
++				break;
++
++			if (armTicksToNs(armGetSystemTick() - start) >= 10'000'000'000ULL || !healthy())
++				break;
++			++retries;
++			result = __real_nvGpuChannelKickoff(channel);
++			if (R_SUCCEEDED(result))
++			{
++				return result;
++			}
++			if (result != timeout)
++				break;
++			svcSleepThread(1'000'000);
++		}
++		if (armTicksToNs(armGetSystemTick() - start) >= 10'000'000'000ULL)
++			cemuLog_log(LogType::Force, "Deko3D submission recovery timed out: {} retries, accepted syncpoint {}:{}",
++				retries, acceptedFence.id, acceptedFence.value);
++		return result;
++	}
++}
++
++extern "C" Result __wrap_nvGpuChannelKickoff(NvGpuChannel* channel)
++{
++	const Result result = SubmitChannel(channel);
++	if (R_SUCCEEDED(result))
++		return result;
++
++	cemuLog_log(LogType::Force,
++		"Deko3D submission failed: result 0x{:08x} ({}-{}), channel {}, entries {}, syncpoint {}:{}+{}, fence {}, memory {} MB",
++		result, R_MODULE(result), R_DESCRIPTION(result), channel->base.fd, channel->num_entries,
++		channel->fence.id, channel->fence.value, channel->fence_incr,
++		Deko3D::g_dk_command_buffer_mgr ? Deko3D::g_dk_command_buffer_mgr->GetCurrentFenceCounter() : 0,
++		Deko3D::MemoryTracker::GetUsage() / (1024 * 1024));
++
++	return result;
++}
++
++extern "C" Result __wrap_nvGpuChannelAppendEntry(NvGpuChannel* channel, iova_t address, size_t commands, u32 flags, u32 threshold)
++{
++	if (threshold < GPFIFO_QUEUE_SIZE && channel->num_entries >= GPFIFO_QUEUE_SIZE - threshold)
++	{
++		const Result result = __wrap_nvGpuChannelKickoff(channel);
++		if (R_FAILED(result))
++			return result;
++	}
++	return __real_nvGpuChannelAppendEntry(channel, address, commands, flags, threshold);
++}
++#endif // !__SWITCH2__
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererInternal.h b/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererInternal.h
+index e28a46d9..e8b9f930 100644
+--- a/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererInternal.h
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererInternal.h
+@@ -77,6 +77,7 @@ struct Deko3DRenderer::State
+ 	uint32 importedSize = 0;
+ 	bool bufferReadsDirty = true;
+ 	dk::UniqueMemBlock streamout;
++	dk::UniqueCmdBuf stateCapture;
+ 	Deko3D::StateCache stateCache;
+ 	std::shared_ptr<Deko3D::QueryPool> queries;
+ 	std::map<std::array<uint32, sizeof(DkSamplerDescriptor) / sizeof(uint32)>, uint32> samplerCache;
+diff --git a/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererPipeline.cpp b/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererPipeline.cpp
+index e4ad0edf..618d7b2e 100644
+--- a/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererPipeline.cpp
++++ b/src/Cafe/HW/Latte/Renderer/Deko3D/DKRendererPipeline.cpp
+@@ -187,6 +187,7 @@ void Deko3DRenderer::State::BindShaders(bool bind)
+ 
+ void Deko3DRenderer::State::BindVertexBuffers(std::span<const DkBufExtents> buffers)
+ {
++	constexpr u32 wordsPerBuffer = 6;
+ 	if (buffers.size() > DK_MAX_VERTEX_BUFFERS)
+ 		throw std::invalid_argument("Too many Deko3D vertex buffers");
+ 	std::array<u64, DK_MAX_VERTEX_BUFFERS * 2> key{};
+@@ -197,16 +198,46 @@ void Deko3DRenderer::State::BindVertexBuffers(std::span<const DkBufExtents> buff
+ 	}
+ 	if (!Changed(StateSlot::VertexBuffers, std::span<const u64>(key.data(), buffers.size() * 2)))
+ 		return;
+-	dkCmdBufBindVtxBuffers(Cmd(), 0, buffers.data(), buffers.size());
++	if (!stateCapture)
++	{
++		stateCapture = dk::CmdBufMaker{g_dk_context->GetDevice()}.create();
++		if (!stateCapture)
++			throw std::bad_alloc();
++	}
++	std::array<u32, DK_MAX_VERTEX_BUFFERS * wordsPerBuffer + 1> commands;
++	dkCmdBufBeginCaptureCmds(stateCapture, commands.data(), commands.size());
++	dkCmdBufBindVtxBuffers(stateCapture, 0, buffers.data(), buffers.size());
++	const u32 count = dkCmdBufEndCaptureCmds(stateCapture);
++	if (count != buffers.size() * wordsPerBuffer)
++		throw std::runtime_error("Unexpected Deko3D vertex buffer command layout");
++	dkCmdBufReplayCmds(Cmd(), commands.data(), count);
+ }
+ 
+ void Deko3DRenderer::State::BindBlendStates(std::span<const DkBlendState> states)
+ {
++	constexpr u32 wordsPerState = 7;
+ 	if (states.size() > DK_MAX_RENDER_TARGETS)
+ 		throw std::invalid_argument("Too many Deko3D blend targets");
+ 	if (!Changed(StateSlot::Blend, states))
+ 		return;
+-	dkCmdBufBindBlendStates(Cmd(), 0, states.data(), states.size());
++	if (!stateCapture)
++	{
++		stateCapture = dk::CmdBufMaker{g_dk_context->GetDevice()}.create();
++		if (!stateCapture)
++			throw std::bad_alloc();
++	}
++	std::array<u32, DK_MAX_RENDER_TARGETS * wordsPerState + 1> commands;
++	dkCmdBufBeginCaptureCmds(stateCapture, commands.data(), commands.size());
++	dkCmdBufBindBlendStates(stateCapture, 0, states.data(), states.size());
++	const u32 count = dkCmdBufEndCaptureCmds(stateCapture);
++	if (count != states.size() * wordsPerState)
++		throw std::runtime_error("Unexpected Deko3D blend command layout");
++	for (u32 i = 0; i < states.size(); ++i)
++	{
++		const u32 factor = static_cast<u32>(states[i].dstAlphaBlendFactor);
++		commands[i * wordsPerState + 6] = (factor & 0x1f) | ((factor & 0x20) ? 0xc000 : 0);
++	}
++	dkCmdBufReplayCmds(Cmd(), commands.data(), count);
+ }
+ 
+ void Deko3DRenderer::State::BindPipeline()

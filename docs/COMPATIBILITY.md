@@ -18,7 +18,7 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Mods in `/atmosphere/contents`, e.g. DMC EXPANSION | x | x | - | - | VERTEX does not touch them; Atmosphère loads them as before |
 | Web store: PIN, upload, detection, rename, cover, delete | x | x | x | - | tested in Chrome against the PC build |
 | Covers from libretro-thumbnails | x | x | - | - | needs internet; placeholder otherwise |
-| Update check | x | x | - | - | checks only, never installs |
+| Software update from GitHub or PC | x | x | x | - | GitHub needs a public release; unpacking, file moves and going back are tested on a PC |
 | Brightness, volume, wireless, pairing, sleep, restart, power off | x | x | mock | - | |
 | Screenshot from the control center | x | x | - | - | VERTEX screens only |
 | Boot sound and menu music | x | x | x | - | |

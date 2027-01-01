@@ -60,6 +60,8 @@ public:
     void report_healthy() override { healthy++; }
     bool create_big_file(const std::string &, uint64_t) override { return false; }
     bool http_get(const std::string &url, std::string &out, size_t) override { last_url = url; out = http_body; return http_ok; }
+    std::string download;                                  // file served by http_download
+    bool http_download(const std::string &url, const std::string &path, const std::function<bool(uint64_t)> &p) override { last_url = url; std::string b; return read_file(download, b, 1u << 30) && p(b.size() / 2) && write_file_atomic(path, b) && p(b.size()); }
     void start_audio(std::function<void(int16_t *, size_t)> f) override { pull = std::move(f); }
     void stop_audio() override { pull = nullptr; }
 };

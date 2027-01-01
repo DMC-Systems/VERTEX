@@ -3,6 +3,7 @@
 #include <ul/os/os_System.hpp>
 #include <sys/stat.h>
 #include <cstdio>
+#include <cstring>
 
 namespace ul::system::vertex {
 
@@ -66,6 +67,111 @@ namespace ul::system::vertex {
             }
         }
 
+        constexpr const char UpdateReadyPath[] = "sdmc:/vertex/update/ready";
+        constexpr const char UpdateListPath[] = "sdmc:/vertex/update/list.txt";
+        constexpr const char UpdateAppliedPath[] = "sdmc:/vertex/update/applied";
+        constexpr const char UpdateUndonePath[] = "sdmc:/vertex/update/undone";
+
+        void MakeParentDirectories(char *path) {
+            for(auto p = path + sizeof("sdmc:/") - 1; *p; p++) {
+                if(*p == '/') {
+                    *p = '\0';
+                    mkdir(path, 0777);
+                    *p = '/';
+                }
+            }
+        }
+
+        // Calls fn(name) for every file of the update, in the order the shell wrote them.
+        template<typename F>
+        bool ForEachUpdateFile(F fn) {
+            auto f = fopen(UpdateListPath, "r");
+            if(!f) {
+                return false;
+            }
+            static char line[512];
+            bool ok = true;
+            while(ok && fgets(line, sizeof(line), f)) {
+                line[strcspn(line, "\r\n")] = '\0';
+                if(line[0] && !strstr(line, "..")) {
+                    ok = fn(line);
+                }
+            }
+            fclose(f);
+            return ok;
+        }
+
+        // The shell has unpacked and checked an update. Renames only, so a power loss at any
+        // point is repaired by running this again. Replaced files are kept until the new
+        // version has started.
+        bool ApplyUpdate() {
+            if(!Exists(UpdateReadyPath)) {
+                return false;
+            }
+            static char from[600], to[600], old[600];
+            bool replaced_self = false;
+            const auto ok = ForEachUpdateFile([&](const char *name) {
+                snprintf(from, sizeof(from), "sdmc:/vertex/update/files/%s", name);
+                snprintf(to, sizeof(to), "sdmc:/%s", name);
+                snprintf(old, sizeof(old), "sdmc:/vertex/update/old/%s", name);
+                if(!Exists(from)) {
+                    return true; // moved before an interruption
+                }
+                MakeParentDirectories(to);
+                MakeParentDirectories(old);
+                if(Exists(to)) {
+                    remove(old);
+                    if(rename(to, old) != 0) {
+                        return false;
+                    }
+                }
+                if(rename(from, to) != 0) {
+                    rename(old, to);
+                    return false;
+                }
+                replaced_self |= strcmp(to, ExefsPath) == 0;
+                return true;
+            });
+            UL_LOG_INFO("[VERTEX] Update applied: %d", ok);
+            if(ok) {
+                if(auto f = fopen(UpdateAppliedPath, "w")) {
+                    fclose(f);
+                }
+            }
+            const auto marker_gone = remove(UpdateReadyPath) == 0;
+            return ok && replaced_self && marker_gone;
+        }
+
+        // The new version never became healthy: put the previous files back.
+        bool UndoUpdate() {
+            if(!Exists(UpdateAppliedPath) || (remove(UpdateAppliedPath) != 0)) {
+                return false;
+            }
+            static char to[600], old[600];
+            bool any = false;
+            ForEachUpdateFile([&](const char *name) {
+                snprintf(to, sizeof(to), "sdmc:/%s", name);
+                snprintf(old, sizeof(old), "sdmc:/vertex/update/old/%s", name);
+                if(Exists(old)) {
+                    remove(to);
+                    any |= rename(old, to) == 0;
+                }
+                return true;
+            });
+            if(auto f = fopen(UpdateUndonePath, "w")) {
+                fclose(f);
+            }
+            return any;
+        }
+
+        void RebootNow() {
+            WriteFailCount(0);
+            UL_RC_ASSERT(appletStartRebootSequence());
+            while(true) {
+                svcSleepThread(1'000'000'000ul);
+            }
+        }
+
         bool IsRecoveryComboHeld() {
             if(R_FAILED(hidInitialize())) {
                 return false;
@@ -94,7 +200,14 @@ namespace ul::system::vertex {
             mkdir(dir, 0777);
         }
 
+        if(ApplyUpdate()) {
+            RebootNow(); // continue with the new system service
+        }
         if(ReadFailCount() >= MaxFailedStarts) {
+            if(UndoUpdate()) {
+                UL_LOG_WARN("[VERTEX] The update did not start, going back to the previous version");
+                RebootNow();
+            }
             FallBackToStock("VERTEX did not reach a working state in 3 consecutive starts");
         }
         // Count the start itself: a crash before the shell launches must count too.

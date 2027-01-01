@@ -57,6 +57,8 @@ int main(int argc, char **argv) {
     app.test_settings(SettingsPage::Audio); shot("8c-settings-audio");
     app.go(Screen::Apps); shot("9-apps");
     app.test_store(StorePage::Manage, false); shot("9b-manage");
+    app.test_store(StorePage::Updates, false); shot("9c-update-none");
+    app.test_release(R"([{"tag_name":"v0.9.0","body":"### Highlights\n- Twelve new systems: N64, DS, 3DS, GameCube, Wii, Wii U, PSP, PS2, Saturn, Dreamcast, arcade and Neo Geo\n- Boot sound and background music in the menu, silent in games\n- Updates on the console itself: from your PC over the home network or from GitHub\n<!-- de\n- Zwölf neue Systeme: N64, DS, 3DS, GameCube, Wii, Wii U, PSP, PS2, Saturn, Dreamcast, Arcade und Neo Geo\n- Start-Sound und Hintergrundmusik im Menü, in Spielen ist sie still\n- Updates direkt auf der Konsole: vom PC übers Heimnetz oder von GitHub\n-->","assets":[{"name":"VERTEX-0.9.0.zip","size":912000000,"browser_download_url":"https://github.com/x"}]}])"); shot("9d-update");
     app.test_keyboard(); shot("9c-keyboard"); run(.1, {kB});
     app.test_power(); shot("9d-power");
     app.stop();

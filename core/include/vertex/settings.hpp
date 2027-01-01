@@ -23,6 +23,7 @@ struct Settings {
     bool integer_scale = false;
     bool show_fps = false;
     bool rewind = false;
+    bool auto_update_check = true;      // ask GitHub once a day, nothing is installed without a button
     bool nds_turbo = false;             // recompiling Nintendo DS core, faster but untested
     int aspect = 0;                     // 0 core provided, 1 full screen
 

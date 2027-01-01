@@ -169,6 +169,18 @@ int main(int argc, char **argv) {
         }
         write_file_atomic(p.library_file(), before); remove_tree(p.state() + "/session.json");
     }
+    {   // Update from GitHub: found, described, installed on request, restart
+        Paths p{root + "/vertex"};
+        auto rig = [&](MockSystem &s) { games(s); s.cold = false; s.user = s.list[0].id; s.http_ok = true;
+            s.http_body = R"([{"tag_name":"v9.0.0","body":"<!-- de\n- Neu\n-->","assets":[{"name":"VERTEX-9.0.0.zip","size":100,"browser_download_url":"https://github.com/o/r.zip"}]}])"; };
+        Rig r(gl, g, assets, root, rig); r.boot(Screen::Home);
+        for (int i = 0; i < 400 && r.app.test_update() != 4; i++) { r.step(1); std::this_thread::sleep_for(std::chrono::milliseconds(2)); }
+        CHECK(r.app.test_update() == 4); CHECK(r.sys.last_url.ends_with("VERTEX/releases?per_page=10")); CHECK(r.sys.powers.empty());
+        r.app.test_store(StorePage::Updates, false); r.step(20);
+        r.sys.download = assets + "/games.vxdb"; r.app.test_install();                  // not a package: refused, nothing staged
+        for (int i = 0; i < 2000 && r.app.test_update() != 9; i++) { r.step(1); std::this_thread::sleep_for(std::chrono::milliseconds(2)); }
+        CHECK(r.app.test_update() == 9 && !exists(p.update() + "/ready") && r.sys.powers.empty());
+    }
     {   // Guest mode never starts a native game with somebody's saves
         Rig r(gl, g, assets, root, [&](MockSystem &s) { games(s); });
         r.boot(Screen::Login);

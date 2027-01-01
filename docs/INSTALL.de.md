@@ -58,7 +58,9 @@ Entferne `/atmosphere/contents/0100000000001000/exefs.nsp` (und `exefs.nsp.verte
 
 ## 5. VERTEX aktualisieren
 
-Entpacke das neue Paket über das alte. Spiele, Spielstände und Einstellungen sind nicht im Paket und bleiben erhalten. VERTEX aktualisiert niemals Horizon OS, Atmosphère oder hekate.
+Auf der Konsole (ab alpha.4): *Store > Updates* zeigt eine neue Version mit ihren Neuerungen und installiert sie per Knopfdruck. Das Paket kommt von GitHub, wenn es dort einen öffentlichen Release gibt, oder von deinem PC: Starte unter *Store > Spiele installieren* den Server und lade das ZIP im Browser hoch. VERTEX prüft jede Datei, startet neu und kehrt von selbst zur vorherigen Version zurück, wenn die neue dreimal nicht startet.
+
+Mit dem Kartenleser: Entpacke das neue Paket über das alte. Spiele, Spielstände und Einstellungen sind nicht im Paket und bleiben erhalten. VERTEX aktualisiert niemals Horizon OS, Atmosphère oder hekate.
 
 ## 6. BIOS-Dateien und Emulatoren
 
@@ -67,7 +69,7 @@ VERTEX enthält keine BIOS-Dateien. Nimm Dateien von deinen eigenen Geräten und
 | System | Datei | Nötig? |
 | --- | --- | --- |
 | PlayStation 2 | das BIOS deiner PS2, Dateiname egal (4 MB) | ja |
-| Saturn | `saturn_bios.bin`, `sega_101.bin` oder `mpr-17933.bin` | ja |
+| Saturn | `mpr-17933.bin` oder `sega_101.bin` | ja |
 | Neo Geo | `neogeo.zip` | ja |
 | Dreamcast | `dc_boot.bin`, `dc_flash.bin` | freiwillig |
 | PlayStation, Mega-CD, PC Engine CD, FDS | steht auf der Spielseite in VERTEX | teilweise |
