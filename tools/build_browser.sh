@@ -16,7 +16,7 @@ echo "not used in the browser version" > "$ASSETS/web/index.html"
 python3 tools/sample_art.py "$ASSETS/art"
 
 FLAGS="-O2 -fwasm-exceptions -DVERTEX_SINGLE_THREAD -DVERTEX_VERSION=\"$(cat VERSION)\" -Icore/include -Ithird_party/json -Ithird_party/stb -Ithird_party/qrcodegen -Iboot/src -Ishell/src"
-SRC="core/src/identify.cpp core/src/importer.cpp core/src/launch.cpp core/src/library.cpp core/src/platform.cpp core/src/settings.cpp core/src/util.cpp"
+SRC="core/src/archive.cpp $(ls third_party/lzma/*.c | tr '\n' ' ')core/src/identify.cpp core/src/importer.cpp core/src/launch.cpp core/src/library.cpp core/src/platform.cpp core/src/settings.cpp core/src/util.cpp"
 SRC="$SRC $(ls shell/src/*.cpp) boot/src/boot_animation.cpp shell/platform/web/main.cpp shell/platform/web/webserver_web.cpp third_party/qrcodegen/qrcodegen.c"
 if [ -n "$ZLIB_SRC" ]; then
   FLAGS="$FLAGS -I$ZLIB_SRC"

@@ -13,7 +13,7 @@ Ein gelber Bildschirm direkt nach dem Start heißt meistens, dass Atmosphère ä
 | 23.5.0 | 1.12.2 oder neuer |
 | 23.6.0 | 1.12.3 oder neuer |
 
-VERTEX 0.1.0-alpha.5 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
+VERTEX 0.1.0-alpha.6 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
 
 ## 1. Karte vorbereiten
 
@@ -77,7 +77,8 @@ VERTEX enthält keine BIOS-Dateien. Nimm Dateien von deinen eigenen Geräten und
 
 - **N64, DS, PSP, Dreamcast, Arcade, Neo Geo, 3DS, GameCube, Wii, Wii U, PS2 und Saturn** brauchen mehr Arbeitsspeicher, als ein HOME-Menü-Programm bekommt. VERTEX startet sie deshalb im Prozess eines installierten Switch-Spiels oder einer eingelegten Spielkarte. Mindestens eins davon muss vorhanden sein. Das Spiel selbst, seine Spielstände und seine Mods werden nicht verändert.
 - Arcade- und Neo-Geo-Spiele müssen ZIP-Sets für ein aktuelles FinalBurn Neo sein und ihren originalen Dateinamen behalten.
-- 3DS-Spiele müssen entschlüsselte `.3ds`- oder `.cci`-Dateien sein. `.cia` wird abgelehnt.
+- 3DS-Spiele müssen entschlüsselte `.3ds`- oder `.cci`-Dateien sein. Verschlüsselte Dateien und `.cia` werden abgelehnt.
+- Spiele dürfen in einer `.zip` oder `.7z` mit einem Spiel darin liegen. VERTEX entpackt sie, wenn der Emulator das nicht kann. `.rar`-Archive und Discs aus mehreren Dateien musst du am PC entpacken.
 - 3DS, GameCube, Wii, Wii U, PS2 und Saturn laufen in eigenen Emulatoren. Deren Einstellungen und Spielstände liegen in `/switch/<Emulator>` und gelten für alle Profile.
 
 ## 7. Problem melden

@@ -17,8 +17,8 @@ CXXF   := $(FLAGS) -std=gnu++23
 
 SRC    := $(wildcard $(ROOT)/core/src/*.cpp src/*.cpp platform/switch/*.cpp) $(ROOT)/boot/src/boot_animation.cpp \
           $(addprefix $(UL)/projects/uMenu/source/ul/menu/,smi/smi_MenuProtocol.cpp smi/sf/sf_PrivateService.cpp am/am_LibraryAppletUtils.cpp am/am_LibnxLibappletWrap.cpp)
-OBJ    := $(patsubst %.cpp,$(OUT)/obj/%.o,$(notdir $(SRC))) $(OUT)/obj/qrcodegen.o
-VPATH  := $(sort $(dir $(SRC))) $(ROOT)/third_party/qrcodegen
+OBJ    := $(patsubst %.cpp,$(OUT)/obj/%.o,$(notdir $(SRC))) $(OUT)/obj/qrcodegen.o $(patsubst %.c,$(OUT)/obj/%.o,$(notdir $(wildcard $(ROOT)/third_party/lzma/*.c)))
+VPATH  := $(sort $(dir $(SRC))) $(ROOT)/third_party/qrcodegen $(ROOT)/third_party/lzma
 
 LIBS   := -L$(UL)/libs/uCommon/lib -L$(UL)/libs/libnx-ext/libnx-ext/lib -L$(UL)/libs/libnx-ext/libnx-ipcext/lib -L$(PORTLIBS)/lib -L$(LIBNX)/lib \
           -luCommon -lnx-ipcext -lnx-ext -lcurl -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lz -lnx

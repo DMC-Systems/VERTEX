@@ -3,6 +3,7 @@
 // a format has no header at all, and the result says so (by_content).
 #include <vertex/identify.hpp>
 #include <vertex/util.hpp>
+#include "source.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -11,45 +12,6 @@
 
 namespace vertex {
 namespace {
-
-using Bytes = std::vector<uint8_t>;
-
-uint16_t le16(const uint8_t *p) { return p[0] | p[1] << 8; }
-uint32_t le32(const uint8_t *p) { return le16(p) | uint32_t(le16(p + 2)) << 16; }
-uint64_t le64(const uint8_t *p) { return le32(p) | uint64_t(le32(p + 4)) << 32; }
-uint32_t be32(const uint8_t *p) { return uint32_t(p[0]) << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
-
-struct Source {
-    uint64_t size = 0;
-    virtual ~Source() = default;
-    virtual size_t read(uint64_t off, void *out, size_t n) = 0;
-    Bytes get(uint64_t off, size_t n) { Bytes b(n); b.resize(read(off, b.data(), n)); return b; }
-    bool is(uint64_t off, const void *magic, size_t n) { auto b = get(off, n); return b.size() == n && !memcmp(b.data(), magic, n); }
-    bool is(uint64_t off, const char *s) { return is(off, s, strlen(s)); }
-};
-
-struct FileSource : Source {
-    FILE *f;
-    explicit FileSource(const std::string &p) : f(fopen(p.c_str(), "rb")) {
-        if (f) { fseeko(f, 0, SEEK_END); size = ftello(f); }
-    }
-    ~FileSource() override { if (f) fclose(f); }
-    size_t read(uint64_t off, void *out, size_t n) override {
-        if (!f || off >= size || fseeko(f, off, SEEK_SET)) return 0;
-        return fread(out, 1, n, f);
-    }
-};
-
-struct MemSource : Source {
-    Bytes d;        // may hold only the beginning of `size` bytes
-    explicit MemSource(Bytes b, uint64_t full) : d(std::move(b)) { size = full; }
-    size_t read(uint64_t off, void *out, size_t n) override {
-        if (off >= d.size()) return 0;
-        n = std::min<uint64_t>(n, d.size() - off);
-        memcpy(out, d.data() + off, n);
-        return n;
-    }
-};
 
 std::string text(const Bytes &b) {
     std::string s;
@@ -126,7 +88,14 @@ uint64_t cartridge(Source &s, const std::string &ext, Identification &r) {
         r.serial = text(Bytes(&h[12], &h[16]));
         return 0;
     }
-    if (!memcmp(&h[0x100], "NCSD", 4) || !memcmp(&h[0x100], "NCCH", 4)) { set(r, Platform::N3DS); return 0; }
+    if (bool card = !memcmp(&h[0x100], "NCSD", 4); card || !memcmp(&h[0x100], "NCCH", 4)) {
+        set(r, Platform::N3DS);
+        // The emulator holds no keys and only takes content marked as not encrypted.
+        uint64_t at = card ? uint64_t(le32(&h[0x120])) * 0x200 : 0;
+        auto c = s.get(at, 0x200);
+        if (c.size() == 0x200 && !memcmp(&c[0x100], "NCCH", 4) && !(c[0x18f] & 4)) r.error = "encrypted_3ds";
+        return 0;
+    }
     if (le32(h.data()) == 0x2020 && le16(&h[4]) == 0 && ext == "cia") { r.error = "cia_unsupported"; return 0; }
 
     if (!memcmp(&h[0x100], "SEGA", 4) || !memcmp(&h[0x101], "SEGA", 4)) {
@@ -282,77 +251,6 @@ bool switch_package(Source &s, Identification &r) {
     return true;
 }
 
-// --- archives ---------------------------------------------------------------
-
-struct ZipEntry { std::string name; uint64_t csize, usize, offset; uint32_t crc; uint16_t method; };
-
-bool zip_entries(Source &s, std::vector<ZipEntry> &out, std::string &err) {
-    size_t tail = std::min<uint64_t>(s.size, 65557);
-    auto b = s.get(s.size - tail, tail);
-    size_t p = b.size() < 22 ? 0 : b.size() - 22 + 1;
-    while (p > 0 && le32(&b[p - 1]) != 0x06054b50) p--;
-    if (p == 0) { err = "damaged_archive"; return false; }
-    p--;
-    uint32_t n = le16(&b[p + 10]), size = le32(&b[p + 12]), off = le32(&b[p + 16]);
-    if (n == 0xffff || off == 0xffffffff || size > (4u << 20)) { err = "unsupported_archive"; return false; }
-    auto cd = s.get(off, size);
-    size_t q = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        if (q + 46 > cd.size() || le32(&cd[q]) != 0x02014b50) { err = "damaged_archive"; return false; }
-        size_t nl = le16(&cd[q + 28]), xl = le16(&cd[q + 30]), cl = le16(&cd[q + 32]);
-        if (q + 46 + nl + xl + cl > cd.size()) { err = "damaged_archive"; return false; }
-        ZipEntry e{std::string(reinterpret_cast<char *>(&cd[q + 46]), nl), le32(&cd[q + 20]), le32(&cd[q + 24]), le32(&cd[q + 42]), le32(&cd[q + 16]), le16(&cd[q + 10])};
-        q += 46 + nl + xl + cl;
-        // Names that could escape a target directory make the archive unacceptable.
-        std::string norm = e.name; std::replace(norm.begin(), norm.end(), '\\', '/');
-        if (norm.empty() || norm[0] == '/' || norm.find(':') != norm.npos || ("/" + norm + "/").find("/../") != std::string::npos || norm.find('\0') != norm.npos) { err = "unsafe_archive"; return false; }
-        if (norm.back() == '/') continue;
-        // Deflate tops out near 1032:1, anything beyond is forged.
-        if (e.usize > (1ull << 20) && e.usize / 1100 > e.csize) { err = "unsafe_archive"; return false; }
-        out.push_back(e);
-    }
-    return true;
-}
-
-// Unpacks a member piece by piece and checks its checksum. Only the first
-// `keep` bytes stay in memory: a console menu has no room for a whole DS game.
-bool zip_head(Source &s, const ZipEntry &e, size_t keep, Bytes &out) {
-    auto h = s.get(e.offset, 30);
-    if (h.size() < 30 || le32(h.data()) != 0x04034b50 || (e.method != 0 && e.method != 8)) return false;
-    uint64_t pos = e.offset + 30 + le16(&h[26]) + le16(&h[28]), left = e.csize, total = 0;
-    uint32_t crc = ::crc32(0, nullptr, 0);
-    Bytes in(64 * 1024), buf(64 * 1024);
-    auto take = [&](const uint8_t *p, size_t n) {
-        crc = ::crc32(crc, p, uInt(n)); total += n;
-        if (out.size() < keep) out.insert(out.end(), p, p + std::min(n, keep - out.size()));
-        return total <= e.usize;
-    };
-    out.reserve(size_t(std::min<uint64_t>(keep, e.usize)));
-    z_stream z{};
-    if (e.method == 8 && inflateInit2(&z, -15) != Z_OK) return false;
-    int rc = e.method == 8 ? Z_OK : Z_STREAM_END;
-    bool ok = true;
-    while (ok && left && (e.method == 0 || rc == Z_OK)) {
-        size_t n = s.read(pos, in.data(), size_t(std::min<uint64_t>(in.size(), left)));
-        if (!n) { ok = false; break; }
-        pos += n; left -= n;
-        if (e.method == 0) { ok = take(in.data(), n); continue; }
-        z.next_in = in.data(); z.avail_in = uInt(n);
-        do {
-            z.next_out = buf.data(); z.avail_out = uInt(buf.size());
-            rc = inflate(&z, Z_NO_FLUSH);
-            if (rc != Z_OK && rc != Z_STREAM_END && rc != Z_BUF_ERROR) { ok = false; break; }
-            ok = take(buf.data(), buf.size() - z.avail_out);
-            if (rc == Z_BUF_ERROR) { rc = Z_OK; break; }        // wants more input
-        } while (ok && rc == Z_OK && (z.avail_in || !z.avail_out));
-    }
-    if (e.method == 8) inflateEnd(&z);
-    return ok && rc == Z_STREAM_END && total == e.usize && crc == e.crc;
-}
-
-const char *const kCartExt = " nes fds unf unif sfc smc swc fig n64 z64 v64 gb gbc gba nds sms gg md gen smd 32x bin a26 pce ";
-bool in_list(const char *list, const std::string &e) { return !e.empty() && strstr(list, (" " + e + " ").c_str()); }
-
 void by_extension(const std::string &ext, uint64_t size, Identification &r) {
     // Formats without a header. .bin stays undecided on purpose.
     if (ext == "a26" && size <= 65536 && size >= 1024) r.platform = Platform::Atari2600;
@@ -430,11 +328,8 @@ Identification identify(const std::string &path, const std::string &name, bool h
     if (s.size == 0) { r.error = "empty_file"; return r; }
     auto ext = extension(name);
 
-    if (s.is(0, "7z\xBC\xAF\x27\x1C", 6)) {
-        // No unpacker in the core library: let the user name the platform.
-        for (auto &i : all_platforms()) if (i.support == Support::CoreBuilt && i.vendor != std::string("Arcade") && strstr(i.extensions, "cue") == nullptr) r.candidates.push_back(i.id);
-        return r;
-    }
+    // The importer unpacks what it can before it asks here.
+    if (s.is(0, "7z\xBC\xAF\x27\x1C", 6)) { r.error = "unpack_first"; return r; }
     if (s.is(0, "PK\x03\x04", 4)) {
         std::vector<ZipEntry> es;
         if (!zip_entries(s, es, r.error)) return r;
@@ -445,7 +340,8 @@ Identification identify(const std::string &path, const std::string &name, bool h
             // Every header lies in the first 16 MiB. Formats whose checksum skips
             // a header are smaller than that, larger ones use the one in the archive.
             constexpr size_t kHead = 16u << 20;
-            if (!zip_head(s, roms[0], kHead, data)) { r.error = "damaged_archive"; return r; }
+            data.reserve(size_t(std::min<uint64_t>(kHead, roms[0].usize)));
+            if (!zip_stream(s, roms[0], [&](const uint8_t *p, size_t n) { if (data.size() < kHead) data.insert(data.end(), p, p + std::min(n, kHead - data.size())); return true; })) { r.error = "damaged_archive"; return r; }
             bool whole = roms[0].usize <= kHead;
             MemSource m(std::move(data), roms[0].usize);
             raw(m, extension(roms[0].name), hash && whole, r);

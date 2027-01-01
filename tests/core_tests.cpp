@@ -4,6 +4,7 @@
 #include <vertex/update.hpp>
 #include <vertex/util.hpp>
 #include <vertex/webserver.hpp>
+#include <algorithm>
 #include <arpa/inet.h>
 #include <atomic>
 #include <cstdio>
@@ -166,6 +167,30 @@ static Http http(const S &m, const S &path, const S &body = "", S extra = "", S 
 }
 static S field(const S &j, const S &k) { auto p = j.find("\"" + k + "\":\""); if (p == S::npos) return ""; p += k.size() + 4; return j.substr(p, j.find('"', p) - p); }
 
+// 7z files come ready made, since the SDK subset cannot write them: tests/data/make_archives.py
+static void test_archives() {
+    Paths p{tmp + "/arc"}; p.create(); Library l(p); GameDb db; Importer imp(l, db);
+    auto ncsd = [](bool open, size_t size) { S d(size, 0); uint32_t x = 5; for (auto &c : d) { x = x * 1664525 + 1013904223; c = char(x >> 28); } poke(d, 0x100, "NCSD"); poke(d, 0x120, le(0x20, 4)); poke(d, 0x4100, "NCCH"); d[0x418f] = open ? 4 : 0; return d; };
+    auto send = [&](const S &name, const S &data, Platform f = Platform::Unknown) { auto t = put("up.part", data); auto r = imp.import_file(t, name, f); CHECK(!exists(t + ".game")); return r; };
+    auto stored = [&](const ImportResult &r) { S b; auto g = l.find(r.game_id); if (g) read_file(p.games() + "/" + g->file, b); return b; };
+    auto game = ncsd(true, 300000), locked = ncsd(false, 300000);
+    auto r = send("Kart.cci", game); CHECK(r.status == ImportStatus::Added && l.find(r.game_id)->platform == Platform::N3DS); l.remove(r.game_id);
+    CHECK(send("Kart.3ds", locked).error == "encrypted_3ds"); CHECK(send("Kart.3ds", locked, Platform::N3DS).error == "encrypted_3ds"); CHECK(send("Kart.zip", zip({{"Kart.3ds", locked}})).error == "encrypted_3ds");
+    r = send("Any Name.zip", zip({{"readme.txt", "hi"}, {"dir/Kart 7 (Europe).cci", game}})); CHECK(r.status == ImportStatus::Added && stored(r) == game && l.find(r.game_id)->file == "3ds/Kart 7 (Europe).cci" && !exists(tmp + "/up.part")); l.remove(r.game_id);
+    CHECK(send("a.zip", zip({{"a.cci", game}, {"b.cci", game}})).error == "multiple_roms_in_archive"); CHECK(send("a.zip", zip({{"a.cue", "FILE"}, {"a.bin", "x"}})).error == "unpack_first"); CHECK(send("a.rar", S("Rar!\x1a\x07\x01\0", 8) + S(99, 1)).error == "rar_unsupported");
+    imp.free_space = [] { return uint64_t(1000); }; CHECK(send("a.zip", zip({{"a.cci", game}})).error == "no_space"); imp.free_space = nullptr;
+    imp.go_on = [] { return false; }; CHECK(send("a.zip", zip({{"a.cci", game}})).error == "stopped"); imp.go_on = nullptr;
+    S dir = TEST_DATA;
+    for (auto n : {"lzma2.7z", "lzma.7z", "copy.7z", "solid.7z"}) {
+        S a; CHECK(read_file(dir + "/" + n, a)); r = send(n, a); auto g = l.find(r.game_id);
+        CHECK(r.status == ImportStatus::Added && g && g->platform == Platform::N3DS && g->file == "3ds/Kärt 7.cci"); auto b = stored(r); CHECK(b.size() == 262144 && b.compare(0x100, 4, "NCSD") == 0 && uint8_t(b.back()) == 0x5a); l.remove(r.game_id);
+        uint32_t x = 9; for (int k = 0; k < 250; k++) { S c = a; for (int q = 0; q < 3; q++) { x = x * 1664525 + 1013904223; size_t at = (x >> 4) % (k & 1 ? c.size() : std::min<size_t>(c.size(), 200)); if (k % 3 == 0) at = c.size() - 1 - at % 200; c[at] = char(x >> 20); } auto q = send("f.7z", c); if (q.status == ImportStatus::Added) l.remove(q.game_id); }
+    }
+    S a; read_file(dir + "/unknown.7z", a); r = send("Kart.7z", a); CHECK(r.status == ImportStatus::NeedsPlatform && std::count(r.candidates.begin(), r.candidates.end(), Platform::N3DS) == 1 && std::count(r.candidates.begin(), r.candidates.end(), Platform::WiiU) == 1); r = send("Kart.7z", a, Platform::N3DS); CHECK(r.status == ImportStatus::Added && l.find(r.game_id)->platform == Platform::N3DS);
+    read_file(dir + "/nds.7z", a); r = send("DS.7z", a); CHECK(r.status == ImportStatus::Added && l.find(r.game_id)->platform == Platform::NDS);
+    for (auto n : {"bcj2.7z", "locked.7z"}) { read_file(dir + "/" + n, a); CHECK(send(n, a).error == "unpack_first"); }
+}
+
 static void test_server() {
     Paths p{tmp + "/web"}; p.create(); Library l(p); GameDb db; Importer imp(l, db);
     WebServerConfig c; c.port = 0; c.ip = "127.0.0.1"; c.index_html = "<html>VERTEX"; uint64_t space = 1ull << 40; c.free_space = [&] { return space; };
@@ -210,6 +235,7 @@ static void test_db(const char *path) {
     CHECK(db.lookup_set(Platform::NeoGeo, "mslug", e) && e.name == "Metal Slug - Super Vehicle-001" && e.year == 1996 && e.developer == "Nazca"); CHECK(db.lookup_set(Platform::Arcade, "sf2", e)); CHECK(!db.lookup_set(Platform::Arcade, "mslug", e));
     // The name of an arcade set wins over the chip names in it, a cartridge in the archive wins over both.
     Paths p{tmp + "/adb"}; CHECK(p.create()); Library l(p); l.load(); Importer imp(l, db);
+    { S a; read_file(S(TEST_DATA) + "/set.7z", a); auto q = imp.import_file(put("s0", a), "mslug.7z"); auto h = l.find(q.game_id); CHECK(q.status == ImportStatus::Added && h && h->platform == Platform::NeoGeo && h->file == "neogeo/mslug.7z"); CHECK(imp.import_file(put("s0", a), "nothing known.7z").error == "no_rom_in_archive"); }
     auto r = imp.import_file(put("s1", zip({{"a.bin", "1"}, {"b.bin", "2"}})), "sf2.zip"); auto g = l.find(r.game_id); CHECK(r.status == ImportStatus::Added && g && g->platform == Platform::Arcade && g->title.starts_with("Street Fighter II"));
     CHECK(imp.import_file(put("s2", zip({{"Tetris.gb", gb(false)}})), "tetris.zip").ident.platform == Platform::GB);
 }
@@ -242,7 +268,7 @@ static void test_update() {
 
 int main(int argc, char **argv) {
     char t[] = "/tmp/vertex-test-XXXXXX"; tmp = mkdtemp(t);
-    struct { const char *n; std::function<void()> f; } tests[] = {{"names", test_names}, {"identify", test_identify}, {"library", test_library}, {"server", test_server}, {"update", test_update}, {"database", [&] { test_db(argc > 1 ? argv[1] : "out/data/games.vxdb"); }}};
+    struct { const char *n; std::function<void()> f; } tests[] = {{"names", test_names}, {"identify", test_identify}, {"library", test_library}, {"archives", test_archives}, {"server", test_server}, {"update", test_update}, {"database", [&] { test_db(argc > 1 ? argv[1] : "out/data/games.vxdb"); }}};
     for (auto &x : tests) { int b = failures; x.f(); printf("%s %s\n", failures == b ? "ok  " : "FAIL", x.n); }
     remove_tree(tmp);
     printf("%d checks, %d failures\n", checks, failures);

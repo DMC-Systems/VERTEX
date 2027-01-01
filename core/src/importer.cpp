@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#include <vertex/archive.hpp>
 #include <vertex/importer.hpp>
 #include <vertex/launch.hpp>
 #include <vertex/util.hpp>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <utility>
 #include <zlib.h>
 
 namespace vertex {
@@ -151,13 +153,41 @@ ImportResult Importer::import_file(const std::string &tmp, const std::string &or
         return r;
     }
 
+    // Emulators without RetroArch cannot open archives, and a 7z cannot be
+    // recognised from outside: store the game itself.
+    PackedGame packed;
+    if (find_packed_game(tmp, packed, r.error)) {
+        constexpr uint64_t reserve = 256ull << 20;
+        if (uint64_t space = free_space ? free_space() : UINT64_MAX; packed.size > space || space - packed.size < reserve) { r.error = "no_space"; return r; }
+        auto to = tmp + ".game";
+        bool big = packed.size > 0xFFFFFFFFull;
+        if (exists(to)) remove_tree(to);
+        if (big && !(create_big_file && create_big_file(to, packed.size))) { r.error = "file_too_large"; return r; }
+        r.error = unpack_game(tmp, packed, to, big, go_on);
+        if (r.error.empty()) {
+            r = import_file(to, packed.name, forced);
+            // Somebody packed this as a game, so ask instead of refusing it.
+            if (r.error == "unknown_format") {
+                r.error.clear(); r.status = ImportStatus::NeedsPlatform;
+                for (auto &i : all_platforms()) if (*i.core && i.vendor != std::string("Arcade")) r.candidates.push_back(i.id);
+            }
+        }
+        if (r.status == ImportStatus::Added) remove_tree(tmp);
+        else if (exists(to)) remove_tree(to);
+        return r;
+    }
+    // An arcade set holds no single game, its name tells what it is.
+    if (!r.error.empty() && r.error != "no_rom_in_archive") return r;
+    auto none = std::exchange(r.error, "");
+
     auto id = identify(tmp, name);
     // A cartridge in the archive counts more than a file name that an arcade set uses too.
-    if (!id.by_content && extension(name) == "zip" && id.error != "unsafe_archive" && id.error != "damaged_archive")
+    if (!id.by_content && (extension(name) == "zip" || extension(name) == "7z") && id.error != "unsafe_archive" && id.error != "damaged_archive")
         for (auto p : {Platform::NeoGeo, Platform::Arcade}) if (DbEntry e; db_.lookup_set(p, stem(name), e)) { id = {}; id.platform = p; id.by_content = true; break; }
+    if (id.error == "unpack_first" && !none.empty()) id.error = none;
     r.ident = id;
     if (!id.error.empty() && forced == Platform::Unknown) { r.error = id.error; return r; }
-    if (id.error == "unsafe_archive" || id.error == "damaged_archive") { r.error = id.error; return r; }
+    if (id.error == "unsafe_archive" || id.error == "damaged_archive" || id.error == "encrypted_3ds" || id.error == "cia_unsupported") { r.error = id.error; return r; }
     if (id.platform == Platform::Switch) { r.error = "switch_package_unsupported"; return r; }
     // The user may only overrule guesses, not a matching header.
     Platform p = id.by_content ? id.platform : forced != Platform::Unknown ? forced : id.platform;

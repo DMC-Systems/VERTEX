@@ -55,7 +55,7 @@ private:
     bool handle(Conn &c, Request &rq);
     bool put_chunk(Conn &c, Request &rq, const std::string &id);
     std::string state_json();
-    std::string finish_upload(const std::string &id, const std::string &platform, int &status);
+    std::string finish_upload(const std::string &id, const std::string &platform, int &status, const std::function<void()> &waiting);
     void new_pin_locked();
     bool authorized(const Request &rq) const;
     void cleanup_stale();

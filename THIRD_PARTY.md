@@ -9,6 +9,7 @@ VERTEX itself is GPL-2.0-only (see LICENSE). Source code: this repository and th
 | [libnx](https://github.com/switchbrew/libnx) | Switch library | ISC |
 | Mesa, libdrm_nouveau, curl, zlib (devkitPro portlibs) | graphics, network, compression | MIT, curl, zlib |
 | [stb](https://github.com/nothings/stb), [nlohmann/json](https://github.com/nlohmann/json), [qrcodegen](https://github.com/nayuki/QR-Code-generator) | images, fonts, Ogg Vorbis, JSON, QR | MIT / public domain |
+| [LZMA SDK](https://github.com/ip7z/7zip) (subset) | reading 7z archives | public domain |
 | [Inter](https://github.com/rsms/inter) (subset) | font | OFL-1.1 |
 | [MuseScore_General](https://musescore.org/en/handbook/3/soundfonts-and-sfz-files) sound font | instruments heard in the menu music and boot sound; only the recording is shipped | MIT |
 | [Lucide](https://github.com/lucide-icons/lucide) (subset) | icons | ISC |

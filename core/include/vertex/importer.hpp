@@ -46,6 +46,11 @@ public:
 
     std::function<void(const Game &)> on_added;   // queue a cover download
 
+    // For games that are unpacked from an archive. All may stay empty.
+    std::function<uint64_t()> free_space;                                   // bytes
+    std::function<bool(const std::string &, uint64_t)> create_big_file;     // above 4 GiB
+    std::function<bool()> go_on;                                            // false stops
+
 private:
     ImportResult register_game(Game g, const Identification &id);
     Library &lib_;

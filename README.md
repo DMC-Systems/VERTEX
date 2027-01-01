@@ -10,7 +10,7 @@
 
 | Version | Platform | Base |
 | :-: | :-: | :-: |
-| 0.1.0-alpha.5 (pre-release) | Nintendo Switch V1, firmware up to 23.6.x | Horizon OS, Atmosphère 1.12.3, uLaunch |
+| 0.1.0-alpha.6 (pre-release) | Nintendo Switch V1, firmware up to 23.6.x | Horizon OS, Atmosphère 1.12.3, uLaunch |
 
 </div>
 
@@ -34,7 +34,7 @@ VERTEX replaces the HOME menu of a Nintendo Switch that runs Atmosphère. Instal
 - Unpatched Nintendo Switch V1 with hekate
 - An Atmosphère version that matches the firmware (table below)
 - An SD card with about 30 GB free for the emuMMC
-- `VERTEX-0.1.0-alpha.5.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.5-update-from-0.1.0-alpha.4.zip` is only for a card that already has alpha.4.
+- `VERTEX-0.1.0-alpha.6.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.6-update-from-0.1.0-alpha.4.zip` is only for a card that already has alpha.4 or alpha.5.
 
 ### Which Atmosphère?
 
@@ -47,7 +47,7 @@ A yellow screen right after launching usually means that Atmosphère is older th
 | 23.5.0 | 1.12.2 or newer |
 | 23.6.0 | 1.12.3 or newer |
 
-VERTEX 0.1.0-alpha.5 is built for firmware up to 23.6.x and stops on anything newer.
+VERTEX 0.1.0-alpha.6 is built for firmware up to 23.6.x and stops on anything newer.
 
 ### 1. Prepare the card
 
@@ -111,7 +111,8 @@ VERTEX contains no BIOS files. Use files from your own devices and send them thr
 
 - **N64, DS, PSP, Dreamcast, arcade, Neo Geo, 3DS, GameCube, Wii, Wii U, PS2 and Saturn** need more memory than a HOME menu applet may use. VERTEX therefore starts them in the process of an installed Switch game or an inserted game card. At least one is required. The game itself, its saves and its mods are not changed.
 - Arcade and Neo Geo games must be ZIP sets for a current FinalBurn Neo, with their original file name.
-- 3DS games must be decrypted `.3ds` or `.cci` files; `.cia` files are refused.
+- 3DS games must be decrypted `.3ds` or `.cci` files. Encrypted files and `.cia` are refused.
+- Games can be sent inside a `.zip` or `.7z` with one game in it. VERTEX unpacks them if the emulator cannot do it. `.rar` archives and discs of several files have to be unpacked on the PC.
 - 3DS, GameCube, Wii, Wii U, PS2 and Saturn run in emulators of their own. Their settings and saves are in `/switch/<emulator>` and are shared by all profiles.
 
 ### 7. Report a problem

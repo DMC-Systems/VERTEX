@@ -370,9 +370,22 @@ bool WebServer::handle(Conn &c, Request &rq) {
         return c.respond(201, dump({{"id", u->id}, {"offset", 0}}));
     }
     if (what == "uploads" && part.size() == 4 && part[3] == "finish" && rq.method == "POST") {
+        // Unpacking a large game takes minutes. Browsers give up on a silent
+        // connection, so the answer starts early and blanks keep it alive.
         int status = 200;
-        auto r = finish_upload(part[2], str(j, "platform"), status);
-        return c.respond(status, r);
+        bool started = false;
+        double last = monof();
+        auto r = finish_upload(part[2], str(j, "platform"), status, [&] {
+            if (monof() - last < 2) return;
+            last = monof();
+            static constexpr char head[] = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
+            if (!started) c.send_all(head, sizeof head - 1);
+            started = true;
+            c.send_all(" ", 1);
+        });
+        if (!started) return c.respond(status, r);
+        c.send_all(r.data(), r.size());
+        return false;
     }
     if (what == "uploads" && part.size() == 3 && rq.method == "DELETE") {
         std::shared_ptr<Upload> u;
@@ -470,7 +483,7 @@ bool WebServer::put_chunk(Conn &c, Request &rq, const std::string &id) {
     return c.respond(200, dump({{"offset", u->received.load()}}));
 }
 
-std::string WebServer::finish_upload(const std::string &id, const std::string &platform, int &status) {
+std::string WebServer::finish_upload(const std::string &id, const std::string &platform, int &status, const std::function<void()> &waiting) {
     std::shared_ptr<Upload> u;
     { std::lock_guard lk(mutex_); auto it = uploads_.find(id); if (it != uploads_.end()) u = it->second; }
     auto err = [&](int s, const char *e) { status = s; return std::string("{\"error\":\"") + e + "\"}"; };
@@ -488,8 +501,13 @@ std::string WebServer::finish_upload(const std::string &id, const std::string &p
     ImportResult r;
     {
         std::lock_guard im(import_mutex_);
+        struct Busy { std::atomic<int> &n; explicit Busy(std::atomic<int> &v) : n(v) { n++; } ~Busy() { n--; } } busy(active_);
+        imp_.free_space = cfg_.free_space;
+        imp_.create_big_file = cfg_.create_big_file;
+        imp_.go_on = [&] { waiting(); return running_.load(); };
         if (u->set.empty()) r = imp_.import_file(u->path, u->name, forced);
         else r = imp_.import_disc_set(lib_.paths().incoming() + "/set-" + u->set, u->set, forced);
+        imp_.go_on = nullptr;
     }
     // The sheet may simply arrive before its tracks.
     if (!u->set.empty() && r.error == "no_sheet") { r.status = ImportStatus::Staged; r.error.clear(); }

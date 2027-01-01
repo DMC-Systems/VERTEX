@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.6 (2027-01-01)
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- Games inside a `.zip` or `.7z` are unpacked during the upload if their emulator cannot open archives, and their system is recognised from the content. Before, a 3DS game in a `.7z` led to a question without Nintendo 3DS in the list
+- If VERTEX still has to ask for the system, it offers every system except arcade and Neo Geo, whose sets are recognised by name
+- Encrypted 3DS files and `.rar` archives are refused with an explanation
+- Long checks no longer end with a lost connection in the browser
+
 ## 0.1.0-alpha.5 (2027-01-01)
 
 Compiled and tested on a PC, not yet tested on a console.
