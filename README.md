@@ -6,7 +6,7 @@
 
 **Native gaming. Integrated emulation. One seamless experience.**
 
-[Download](https://github.com/DMC-Systems/VERTEX/releases/tag/v0.1.0-alpha.3) · [Installation](#installation) · [Features](#features) · [Screenshots](docs/GALLERY.md) · [Changelog](CHANGELOG.md)
+[Download](https://github.com/DMC-Systems/VERTEX/releases) · [Installation](#installation) · [Features](#features) · [Screenshots](docs/GALLERY.md) · [Changelog](CHANGELOG.md)
 
 | Version | Platform | Base |
 | :-: | :-: | :-: |
@@ -34,7 +34,7 @@ VERTEX replaces the HOME menu of a Nintendo Switch that runs Atmosphère. Instal
 - Unpatched Nintendo Switch V1 with hekate
 - An Atmosphère version that matches the firmware (table below)
 - An SD card with about 30 GB free for the emuMMC
-- `VERTEX-0.1.0-alpha.3.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases/tag/v0.1.0-alpha.3). `VERTEX-0.1.0-alpha.3-update.zip` is only for a card that already has alpha.2.
+- `VERTEX-0.1.0-alpha.3.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.3-update.zip` is only for a card that already has alpha.2.
 
 ### Which Atmosphère?
 
