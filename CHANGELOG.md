@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.0-alpha.3 (2027-01-01)
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- Removed the side bar on the home screen; profile and quick menu moved to the top bar
+- Added an album for pictures and videos, including screenshots of VERTEX and the emulators
+- Games on the internal storage are hidden by default, with a switch in the settings
+- The focus stays on the page when a filter removes the focused entry
+- Added a server block list for the emuMMC
+
+## 0.1.0-alpha.2 (2026-12-31)
+
+Started on a Switch V1 with firmware 23.6.0 and Atmosphère 1.12.3.
+
+- Support for firmware up to 23.6.x
+- Documented which Atmosphère version each firmware needs
+
+## 0.1.0-alpha.1 (2026-12-31)
+
+First package, never started on a console.
+
+- HOME menu replacement with boot guard and recovery app
+- Login, profiles, home, library, game details, store, control center and settings
+- Import of games over the local network, emulator cores for ten system groups
