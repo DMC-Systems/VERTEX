@@ -137,7 +137,7 @@ canvas.addEventListener('pointermove', e => { if (touch.on) at(e); });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { touch.on = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 $('stage').addEventListener('wheel', e => { e.preventDefault(); wheel += e.deltaY * (e.deltaMode ? 40 : 1.6); }, {passive: false});
-$('stage').addEventListener('pointerdown', () => { if (mode === 'asleep') wake(); });
+$('stage').addEventListener('pointerdown', () => wake());
 
 function pads() {
   let held = 0, scroll = 0, list = [];
@@ -151,22 +151,28 @@ function pads() {
   return [held, scroll];
 }
 
-// ---- sound: the same synthesised tones as on the console ----
-let audio;
-const TONES = [[1320, 1400, .045, .05], [660, 1180, .11, .1], [820, 520, .1, .08], [990, 1480, .22, .1]], buffers = [];
+// ---- sound: the shell mixes it, the page only queues the samples ----
+let audio, volume, queued = 0, skipped = 0;
 function wake() {
-  if (!audio) try { audio = new AudioContext(); } catch { }
+  if (!audio) try { audio = new AudioContext({sampleRate: 48000}); volume = audio.createGain(); volume.connect(audio.destination); } catch { audio = null; }
   audio?.resume().catch(() => {});
   if (mode === 'asleep') { mode = 'on'; $('away').hidden = true; tapped = 0; prev = ~0; }
 }
-function sound(id, volume) {
-  if (!audio || audio.state !== 'running' || !TONES[id]) return;
-  if (!buffers[id]) {
-    const [f0, f1, secs, gain] = TONES[id], n = secs * audio.sampleRate | 0, buf = buffers[id] = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
-    for (let k = 0, ph = 0; k < n; k++) { const t = k / n; ph += 2 * Math.PI * (f0 + (f1 - f0) * t) / audio.sampleRate; d[k] = (Math.sin(ph) + .25 * Math.sin(2 * ph)) * Math.min(1, k / 120) * (1 - t) ** 2.5 * gain; }
+function pump(dt) {
+  if (audio?.state !== 'running') {
+    // Browsers stay silent until the first click or key. Time passes anyway.
+    for (skipped = Math.min(skipped + dt, .5) * 48000; skipped >= 1024; skipped -= 1024) vx.audio(1024);
+    skipped /= 48000;
+    return;
   }
-  const s = audio.createBufferSource(), g = audio.createGain();
-  s.buffer = buffers[id]; g.gain.value = volume * 1.6; s.connect(g).connect(audio.destination); s.start();
+  volume.gain.value = vx.volume() * 1.6;
+  const t = audio.currentTime;
+  if (queued < t + .01) queued = t + .03;
+  while (queued < t + .1) {
+    const n = 1024, at = vx.audio(n) >> 1, b = audio.createBuffer(2, n, 48000), l = b.getChannelData(0), r = b.getChannelData(1);
+    if (at) for (let i = 0; i < n; i++) { l[i] = Module.HEAP16[at + i * 2] / 32768; r[i] = Module.HEAP16[at + i * 2 + 1] / 32768; }
+    const s = audio.createBufferSource(); s.buffer = b; s.connect(volume); s.start(queued); queued += n / 48000;
+  }
 }
 
 // ---- what appears instead of the shell ----
@@ -254,6 +260,7 @@ function frame(ms) {
   if (wheel && dt) { const v = wheel / (1600 * dt); scroll += Math.max(-4, Math.min(4, v)); wheel = Math.abs(v) <= 4 ? 0 : wheel - Math.sign(v) * 4 * 1600 * dt; }
   const pressed = touch.on || touch.pending; touch.pending = false;      // a quick click lasts at least one frame
   if (!vx.frame(now, down & 16383, held & 16383, pressed ? 1 : 0, touch.x, touch.y, scroll, canvas.width, canvas.height)) { leave(); return; }
+  pump(dt);
   $('dim').style.opacity = (1 - vx.brightness()) * .8;
   const p = vx.power(); if (p) power(p);
   if (vx.pairing()) note(T('Auf der Switch öffnet sich hier das Fenster zum Verbinden der Controller.', 'On the Switch the window for pairing controllers opens here.'));
@@ -263,14 +270,14 @@ function frame(ms) {
 const vx = {};
 function fail(why) { mode = 'off'; show(T('VERTEX startet hier nicht', 'VERTEX does not start here'), why); }
 var Module = {
-  vxSound: sound,
   onAbort: why => fail(String(why)),
   onRuntimeInitialized() {
     const n = 'number', s = 'string';
-    for (const [name, ret, args] of [['init', s, [n]], ['start', null, [n]], ['stop', null, []], ['home', null, []], ['frame', n, [n, n, n, n, n, n, n, n, n]], ['away', s, []], ['power', n, []], ['pairing', n, []], ['brightness', n, []], ['screen', n, []], ['import', n, [s, s, n, s]], ['question', s, []]]) vx[name] = Module.cwrap('vx_' + name, ret, args);
+    for (const [name, ret, args] of [['init', s, [n]], ['start', null, [n]], ['stop', null, []], ['home', null, []], ['frame', n, [n, n, n, n, n, n, n, n, n]], ['away', s, []], ['power', n, []], ['pairing', n, []], ['brightness', n, []], ['audio', n, [n]], ['volume', n, []], ['screen', n, []], ['import', n, [s, s, n, s]], ['question', s, []]]) vx[name] = Module.cwrap('vx_' + name, ret, args);
     const err = vx.init(de ? 1 : 0);
     if (err) { fail(err === 'WebGL 2' ? T('Dieser Browser bietet kein WebGL 2. Versuche es mit Chrome oder Safari in der aktuellen Version.', 'This browser offers no WebGL 2. Try a current Chrome or Safari.') : err); return; }
-    start(true);
+    // The first click also allows sound, so the boot sound is heard.
+    mode = 'off'; show('', '', T('Einschalten', 'Switch on'), () => start(true));
     requestAnimationFrame(frame);
   }
 };

@@ -20,6 +20,7 @@ hekate -> Atmosphère -> Horizon OS (emuMMC)
 | `shell/platform/switch` | Horizon OS binding |
 | `shell/platform/host` | desktop binding for tests and screenshots |
 | `boot/` | boot animation |
+| `audio/` | boot sound and menu music: finished files and the script that composes them |
 | `web/` | store page served by the console |
 | `recovery/` | VERTEX Recovery homebrew |
 
@@ -43,6 +44,15 @@ The system service counts every start. The shell reports itself healthy once it 
 - the console runs on sysMMC and `/vertex/config/allow_sysmmc` does not exist.
 
 The guard runs inside the replacement itself. A crash before the guard is not covered; see "If VERTEX does not start at all" in [INSTALL.md](INSTALL.md).
+
+## Sound
+
+`shell/src/audio.cpp` mixes the boot sound, the menu music and the menu tones. The platform pulls 48 kHz stereo blocks from a thread of its own (`SwitchSystem::audio_thread`, 4 x 512 frames), so drawing never waits for sound. The Ogg Vorbis files are kept compressed in memory and decoded block by block.
+
+- The boot sound has two parts. `boot_rise.ogg` starts with the animation, `boot_hit.ogg` is triggered by the animation clock at the impact, so a slow frame cannot pull picture and sound apart.
+- Four beats after the impact the pick-up ends and the music starts on that exact sample. It does not wait for the loading bar.
+- The loop is cross-faded with an identical copy of its beginning, which hides the edges of the codec.
+- Before a game, an emulator or a system window the sound fades out within 0.3 s, then the shell process ends. After a game the music fades in with another part of the piece. Over a paused game the menu has music too.
 
 ## Leaving the shell
 

@@ -8,8 +8,9 @@ VERTEX itself is GPL-2.0-only (see LICENSE). Source code: this repository and th
 | [Atmosphère-libs](https://github.com/Atmosphere-NX/Atmosphere-libs) | system service | GPL-2.0 |
 | [libnx](https://github.com/switchbrew/libnx) | Switch library | ISC |
 | Mesa, libdrm_nouveau, curl, zlib (devkitPro portlibs) | graphics, network, compression | MIT, curl, zlib |
-| [stb](https://github.com/nothings/stb), [nlohmann/json](https://github.com/nlohmann/json), [qrcodegen](https://github.com/nayuki/QR-Code-generator) | images, fonts, JSON, QR | MIT / public domain |
+| [stb](https://github.com/nothings/stb), [nlohmann/json](https://github.com/nlohmann/json), [qrcodegen](https://github.com/nayuki/QR-Code-generator) | images, fonts, Ogg Vorbis, JSON, QR | MIT / public domain |
 | [Inter](https://github.com/rsms/inter) (subset) | font | OFL-1.1 |
+| [MuseScore_General](https://musescore.org/en/handbook/3/soundfonts-and-sfz-files) sound font | instruments heard in the menu music and boot sound; only the recording is shipped | MIT |
 | [Lucide](https://github.com/lucide-icons/lucide) (subset) | icons | ISC |
 | [libretro-database](https://github.com/libretro/libretro-database) (converted to `games.vxdb`) | game names by checksum | CC BY-SA 4.0 |
 | [RetroArch](https://github.com/libretro/RetroArch) | emulator frontend in every core file | GPL-3.0 |

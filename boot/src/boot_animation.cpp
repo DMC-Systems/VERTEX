@@ -35,7 +35,7 @@ namespace {
 constexpr float kCometStart = .25f, kCometEnd = 1.75f;
 constexpr float kContourStart = 1.42f, kContourEnd = 2.45f;
 constexpr float kFillStart = 1.95f, kFillEnd = 2.95f;
-constexpr float kImpact = 2.62f;
+constexpr float kImpact = BootAnimation::kImpactTime;
 constexpr float kRibbonStart = 2.45f, kRibbonEnd = 4.60f;
 constexpr float kPushEnd = 3.75f;
 constexpr float kIntroEnd = 4.20f;   // logo animation over, loading screen may follow

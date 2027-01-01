@@ -3,6 +3,7 @@
 #include "../../src/system.hpp"
 #include <switch.h>
 #include <ul/smi/smi_Protocol.hpp>
+#include <atomic>
 #include <mutex>
 
 namespace vertex {
@@ -49,7 +50,8 @@ public:
     void report_healthy() override;
     bool create_big_file(const std::string &path, uint64_t size) override;
     bool http_get(const std::string &url, std::string &out, size_t limit) override;
-    void sound(int id) override;
+    void start_audio(std::function<void(int16_t *, size_t)> pull) override;
+    void stop_audio() override;
 
 private:
     ul::smi::MenuStartMode mode_;
@@ -57,7 +59,11 @@ private:
     uint64_t suspended_ = 0;
     std::mutex m_, control_m_, caps_m_;
     std::vector<Event> events_;
-    bool audio_ = false, lbl_ = false, audctl_ = false, ts_ = false, pdm_ = false, caps_ = false;
+    static void audio_thread(void *self);
+    std::function<void(int16_t *, size_t)> pull_;
+    Thread audio_t_{};
+    std::atomic<bool> audio_run_{false};
+    bool lbl_ = false, audctl_ = false, ts_ = false, pdm_ = false, caps_ = false;
 };
 
 }

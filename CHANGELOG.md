@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Compiled and tested on a PC, not yet tested on a console.
+
+- Boot sound in time with the boot animation, leading straight into the menu music
+- Menu music (2:47 minutes, endless) in all menus, silent in games and emulators
+- Settings > Audio: background music on/off, music volume, boot sound on/off
+
 ## 0.1.0-alpha.3 (2027-01-01)
 
 Compiled and tested on a PC, not yet tested on a console.

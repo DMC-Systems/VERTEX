@@ -23,6 +23,12 @@ Core sources (check these out in `$WORK`; `$WORK/libs.txt` maps core name to sta
 - [beetle-pce-fast-libretro](https://github.com/libretro/beetle-pce-fast-libretro) `2e08e70fdb558ad865b738d48ffab5b03c4716e7`
 - [stella2014-libretro](https://github.com/libretro/stella2014-libretro) `7d1361e407e63f29e52892655069e5fb4096e691`
 
+The finished sound files are in `audio/assets`. To render them again (needs numpy, scipy, fluidsynth, ffmpeg and `MuseScore_General_Full.sf2`, Debian package `musescore-general-soundfont-lossless`):
+
+```sh
+python3 audio/tools/make_audio.py MuseScore_General_Full.sf2 out/audio audio/assets
+```
+
 ## Tests
 
 ```sh

@@ -42,6 +42,8 @@ public:
     // Go to the end fade now, e.g. on a warm start or a button press.
     void skip();
 
+    static constexpr float kImpactTime = 2.62f;  // the lights strike the logo
+    float time() const { return clock_; }  // seconds of animation shown so far
     bool intro_done() const;  // the logo animation has played
     bool loading() const { return loading_start_ >= 0.f && !fading(); }  // bar on screen
     bool fading() const { return outro_start_ >= 0.f; }

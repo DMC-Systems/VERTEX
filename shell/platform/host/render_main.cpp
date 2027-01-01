@@ -54,6 +54,7 @@ int main(int argc, char **argv) {
     sys.events.push_back(Event::Home);
     app.test_settings(SettingsPage::General); shot("8-settings");
     app.test_settings(SettingsPage::Games); shot("8b-settings-games");
+    app.test_settings(SettingsPage::Audio); shot("8c-settings-audio");
     app.go(Screen::Apps); shot("9-apps");
     app.test_store(StorePage::Manage, false); shot("9b-manage");
     app.test_keyboard(); shot("9c-keyboard"); run(.1, {kB});

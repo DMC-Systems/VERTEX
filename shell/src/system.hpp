@@ -80,7 +80,10 @@ public:
     virtual void report_healthy() = 0;
     virtual bool create_big_file(const std::string &path, uint64_t size) = 0;
     virtual bool http_get(const std::string &url, std::string &out, size_t limit) = 0;
-    virtual void sound(int id) = 0;                        // 0 move, 1 accept, 2 back, 3 notify
+    // Sound output: 48 kHz, 16 bit, stereo. The platform calls pull(samples, frames)
+    // from its own thread until stop_audio() returns.
+    virtual void start_audio(std::function<void(int16_t *, size_t)> /*pull*/) {}
+    virtual void stop_audio() {}
 };
 
 }

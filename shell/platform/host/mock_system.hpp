@@ -14,7 +14,8 @@ public:
     std::string user, art_dir, last_launch, last_argv;
     std::vector<Event> events;
     std::vector<Power> powers;
-    int healthy = 0, sounds = 0;
+    int healthy = 0;
+    std::function<void(int16_t *, size_t)> pull;
     std::vector<Game> native;
     std::vector<User> list{{"00000000000000000000000000000001", "Darwin"}, {"00000000000000000000000000000002", "Mucki"}, {"00000000000000000000000000000003", "Familie"}};
     std::string last_url, http_body; bool http_ok = false;
@@ -59,7 +60,8 @@ public:
     void report_healthy() override { healthy++; }
     bool create_big_file(const std::string &, uint64_t) override { return false; }
     bool http_get(const std::string &url, std::string &out, size_t) override { last_url = url; out = http_body; return http_ok; }
-    void sound(int) override { sounds++; }
+    void start_audio(std::function<void(int16_t *, size_t)> f) override { pull = std::move(f); }
+    void stop_audio() override { pull = nullptr; }
 };
 
 }

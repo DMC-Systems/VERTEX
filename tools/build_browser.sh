@@ -7,9 +7,10 @@ cd "$(dirname "$0")/.."
 OUT=out/browser
 ASSETS=$OUT/romfs
 rm -rf "$ASSETS"
-mkdir -p "$ASSETS/boot" "$ASSETS/web" "$OUT/obj"
+mkdir -p "$ASSETS/audio" "$ASSETS/boot" "$ASSETS/web" "$OUT/obj"
 cp shell/assets/* "$ASSETS/"
 cp boot/assets/* "$ASSETS/boot/"
+cp audio/assets/*.ogg "$ASSETS/audio/"
 cp "${GAMEDB:-out/data/games.vxdb}" "$ASSETS/games.vxdb"
 echo "not used in the browser version" > "$ASSETS/web/index.html"
 python3 tools/sample_art.py "$ASSETS/art"
@@ -31,7 +32,7 @@ OBJ=$(for f in $SRC; do printf '%s ' "$OUT/obj/$(basename "$f").o"; done)
 # shellcheck disable=SC2086
 em++ $FLAGS $OBJ -o "$OUT/vertex.js" -sSINGLE_FILE=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=0 \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sMAXIMUM_MEMORY=2147483648 -sSTACK_SIZE=1048576 -sENVIRONMENT=web -sFORCE_FILESYSTEM=1 \
-  -sEXPORTED_RUNTIME_METHODS=cwrap,FS --embed-file "$ASSETS@/romfs"
+  -sEXPORTED_RUNTIME_METHODS=cwrap,FS,HEAP16 --embed-file "$ASSETS@/romfs"
 python3 - "$OUT" <<'PY'
 import pathlib, sys
 out = pathlib.Path(sys.argv[1])

@@ -10,6 +10,9 @@ struct Settings {
     std::string language = "auto";      // auto, de, en
     uint32_t accent = 0x9B3DFF;         // 0xRRGGBB
     bool sounds = true;
+    bool music = true;                  // menu music, never heard in games
+    float music_volume = .7f;           // 0..1
+    bool boot_sound = true;
     bool boot_animation = true;
     bool online_metadata = true;        // cover download from the libretro thumbnail server
     bool setup_done = false;

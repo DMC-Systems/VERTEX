@@ -324,7 +324,10 @@ void App::draw_boot(double now, int w, int h) {
         }
         g_.end();
         boot_.render(now, std::min(p, data ? 1.f : .99f), w, h);
+        if (boot_.time() > 0) audio_.boot_rise(boot_.time());
+        if (boot_.time() >= boot_.kImpactTime - Audio::kLatency) audio_.boot_hit();
         bool fin = boot_.finished();
+        if (fin) audio_.boot_end();
         g_.resume();
         if (fin) { boot_.shutdown(); boot_ok_ = false; go(next); enter_ = 1; }
         return;
@@ -1013,7 +1016,10 @@ std::vector<Row> App::settings_rows(SettingsPage p) {
         break;
     case SettingsPage::Audio:
         sli(L("Lautstärke", "Volume"), st_.volume, 0, [this](float x) { st_.volume = x; sys_.set_volume(x); });
-        tog(L("Menütöne", "Menu sounds"), settings_.sounds, 1, [this] { settings_.sounds = !settings_.sounds; save_settings(); });
+        tog(L("Hintergrundmusik", "Background music"), settings_.music, 1, [this] { settings_.music = !settings_.music; save_settings(); }, L("Läuft in den Menüs, nie in einem Spiel", "Plays in the menus, never in a game"));
+        sli(L("Musiklautstärke", "Music volume"), settings_.music_volume, 1, [this](float x) { settings_.music_volume = x; save_at_ = now_ + .6; });
+        tog(L("Menütöne", "Menu sounds"), settings_.sounds, 2, [this] { settings_.sounds = !settings_.sounds; save_settings(); });
+        tog(L("Startsound", "Boot sound"), settings_.boot_sound, 2, [this] { settings_.boot_sound = !settings_.boot_sound; save_settings(); });
         break;
     case SettingsPage::Storage: {
         uint64_t retro = 0; int n = 0;
