@@ -1,0 +1,28 @@
+diff --git a/yabause/src/nx/launcher/DolphinSwitch/Forwarder.cpp b/yabause/src/nx/launcher/DolphinSwitch/Forwarder.cpp
+index d140272..fe22ca1 100644
+--- a/yabause/src/nx/launcher/DolphinSwitch/Forwarder.cpp
++++ b/yabause/src/nx/launcher/DolphinSwitch/Forwarder.cpp
+@@ -760,7 +760,7 @@ void patch_nacp(NacpStruct &nacp, const std::string &name, const std::string &au
+ {
+     // Keep the template display version. An empty author preserves the template metadata, which
+     // is used by the launcher-only shortcut; per-game shortcuts may override it in the wizard.
+-    for (auto &lang : nacp.lang) {
++    for (auto &lang : nacp.lang_data.lang) {
+         if (!name.empty())
+             copy_nacp_text(lang.name, sizeof(lang.name), name);
+         if (!author.empty())
+diff --git a/yabause/src/nx/third_party/libsmb2/libsmb2.pc.in b/yabause/src/nx/third_party/libsmb2/libsmb2.pc.in
+new file mode 100644
+index 0000000..29dceb1
+--- /dev/null
++++ b/yabause/src/nx/third_party/libsmb2/libsmb2.pc.in
+@@ -0,0 +1,9 @@
++prefix=@CMAKE_INSTALL_PREFIX@
++libdir=${prefix}/lib
++includedir=${prefix}/include
++
++Name: libsmb2
++Description: libsmb2 is a client library for accessing SMB shares over a network
++Version: @PROJECT_VERSION@
++Libs: -L${libdir} -lsmb2
++Cflags: -I${includedir}

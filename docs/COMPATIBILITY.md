@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-State of 0.1.0-alpha.3, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.3 itself has not run on a console yet; on 2026-12-31 alpha.2 started into VERTEX on a real Switch V1 (firmware 23.6.0, emuMMC). Everything else is still untested on hardware.
+State of 0.1.0-alpha.4, built for firmware up to 23.6.x (Atmosphère 1.12.3). alpha.4 itself has not run on a console yet; on 2026-12-31 alpha.2 started into VERTEX on a real Switch V1 (firmware 23.6.0, emuMMC). Everything else is still untested on hardware.
 
 Levels: **I** implemented, **C** compiled for the Switch, **A** automatically tested on a PC, **H** tested on hardware.
 
@@ -21,12 +21,14 @@ Levels: **I** implemented, **C** compiled for the Switch, **A** automatically te
 | Update check | x | x | - | - | checks only, never installs |
 | Brightness, volume, wireless, pairing, sleep, restart, power off | x | x | mock | - | |
 | Screenshot from the control center | x | x | - | - | VERTEX screens only |
+| Boot sound and menu music | x | x | x | - | |
+| Emulators in the process of an installed game (full memory), resume after HOME | x | x | mock | - | experimental; one installed game or game card needed |
 | NSP/XCI installation | - | - | - | - | recognised and refused |
 | File manager, themes, overclocking, own video recording, achievements | - | - | - | - | not in this version |
 
 ## Emulated systems
 
-All cores compile and link. No game has been started with them on a console.
+All cores and emulators compile and link. No game has been started with them on a console.
 
 | System | Core | Formats | BIOS needed |
 | --- | --- | --- | --- |
@@ -40,7 +42,23 @@ All cores compile and link. No game has been started with them on a console.
 | PlayStation | pcsx_rearmed | cue bin iso chd pbp m3u | recommended |
 | PC Engine, CD | mednafen_pce_fast | pce, cue chd | CD only |
 | Atari 2600 | stella2014 | a26 | no |
+| Nintendo 64 | mupen64plus_next | z64 n64 v64 | no |
+| Nintendo DS | melonds (interpreter; recompiler as an option) | nds | no |
+| PSP | ppsspp | iso cso pbp chd | no |
+| Dreamcast | flycast | gdi cdi chd cue | optional |
+| Arcade | fbneo | zip 7z (FinalBurn Neo sets) | some sets |
+| Neo Geo | fbneo | zip 7z (FinalBurn Neo sets) | yes, neogeo.zip |
 
-Recognised in the library but **not supported**: N64, DS, 3DS, GameCube, Wii, PSP, PS2, Saturn, Dreamcast, Arcade. The interface says so instead of offering a start button.
+These start in the process of an installed game because they need its memory. Stand-alone emulators, all **experimental**:
+
+| System | Emulator | Formats | BIOS needed | Expectation on a Switch V1 |
+| --- | --- | --- | --- | --- |
+| Nintendo 3DS | Dekopon | 3ds cci (decrypted) | no | lighter games at best |
+| GameCube, Wii | Nezumiiruka | iso gcm rvz wbfs ciso gcz | no | lighter games; many below full speed |
+| Wii U | Cemu | wua wux wud rpx | keys only for encrypted images | slow |
+| PlayStation 2 | ARMSX2 (Yadokari) | iso chd cso | yes | mostly slow |
+| Saturn | YabaSanshiro | cue chd iso | yes | many 2D games, 3D varies |
+
+The last column is an expectation from the projects' own notes and the hardware, not a measurement. VERTEX does not overclock the console.
 
 Save states and resume belong to emulated games. They are not shown for native games.

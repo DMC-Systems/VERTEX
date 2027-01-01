@@ -13,7 +13,7 @@ A yellow screen right after launching usually means that Atmosphère is older th
 | 23.5.0 | 1.12.2 or newer |
 | 23.6.0 | 1.12.3 or newer |
 
-VERTEX 0.1.0-alpha.3 is built for firmware up to 23.6.x and stops on anything newer.
+VERTEX 0.1.0-alpha.4 is built for firmware up to 23.6.x and stops on anything newer.
 
 ## 1. Prepare the card
 
@@ -34,7 +34,7 @@ The emuMMC is a copy of the console, including the Nintendo account. Atmosphère
 ## 2. Install VERTEX
 
 1. If `/atmosphere/contents/0100000000001000` already exists on the card (uLaunch or a theme), copy that folder to the computer and then move it out of the way. Only one HOME menu replacement can be active.
-2. Unzip the package onto the root of the card. It adds `/vertex`, `/switch/VERTEX-Recovery.nro` and `/atmosphere/contents/0100000000001000/exefs.nsp`. hekate, Atmosphère and your games stay unchanged.
+2. Unzip the package onto the root of the card. It adds `/vertex`, `/lib/uamrt.dnro`, `/switch/VERTEX-Recovery.nro` and `/atmosphere/contents/0100000000001000/exefs.nsp`. hekate, Atmosphère and your games stay unchanged.
 3. Start the emuMMC entry. The VERTEX boot animation appears after the Atmosphère logo.
 
 ## 3. Switch VERTEX off
@@ -54,12 +54,30 @@ A black screen or an Atmosphère error before the animation: hold the power butt
 
 ## 4. Remove VERTEX
 
-Remove `/atmosphere/contents/0100000000001000/exefs.nsp` (and `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro` and `/vertex`. **`/vertex` contains your ROMs and emulator saves**; copy `/vertex/games` and `/vertex/saves` first. Put a previous HOME menu folder back if you moved one away.
+Remove `/atmosphere/contents/0100000000001000/exefs.nsp` (and `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro`, `/lib/uamrt.dnro` and `/vertex`. **`/vertex` contains your ROMs and emulator saves**; copy `/vertex/games` and `/vertex/saves` first. The stand-alone emulators keep their saves in `/switch/cemu`, `/switch/dekopon`, `/switch/nezumiiruka`, `/switch/yabasanshiro` and `/switch/yadokari`. Put a previous HOME menu folder back if you moved one away.
 
 ## 5. Update VERTEX
 
 Unzip the new package over the old one. Games, saves and settings are not part of the package and stay. VERTEX never updates Horizon OS, Atmosphère or hekate.
 
-## 6. Report a problem
+## 6. BIOS files and emulators
+
+VERTEX contains no BIOS files. Use files from your own devices and send them through the VERTEX Store page like a game; VERTEX puts them in the right place.
+
+| System | File | Needed? |
+| --- | --- | --- |
+| PlayStation 2 | the BIOS of your PS2, any file name (4 MB) | yes |
+| Saturn | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin` | yes |
+| Neo Geo | `neogeo.zip` | yes |
+| Dreamcast | `dc_boot.bin`, `dc_flash.bin` | optional |
+| PlayStation, Mega-CD, PC Engine CD, FDS | see the game page in VERTEX | partly |
+| Wii U | `/switch/cemu/keys.txt`, only for encrypted WUD/WUX images | no for WUA and unpacked games |
+
+- **N64, DS, PSP, Dreamcast, arcade, Neo Geo, 3DS, GameCube, Wii, Wii U, PS2 and Saturn** need more memory than a HOME menu applet may use. VERTEX therefore starts them in the process of an installed Switch game or an inserted game card. At least one is required. The game itself, its saves and its mods are not changed.
+- Arcade and Neo Geo games must be ZIP sets for a current FinalBurn Neo, with their original file name.
+- 3DS games must be decrypted `.3ds` or `.cci` files; `.cia` files are refused.
+- 3DS, GameCube, Wii, Wii U, PS2 and Saturn run in emulators of their own. Their settings and saves are in `/switch/<emulator>` and are shared by all profiles.
+
+## 7. Report a problem
 
 Send `/vertex/state` (frame times, last fallback reason, shell errors), `/vertex/system/*.log` and, after an Atmosphère error, the newest file from `/atmosphere/crash_reports` or `/atmosphere/fatal_reports`. Error reports can contain the console's serial-related data, so do not post them publicly.

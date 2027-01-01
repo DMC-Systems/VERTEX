@@ -13,7 +13,7 @@ Ein gelber Bildschirm direkt nach dem Start heißt meistens, dass Atmosphère ä
 | 23.5.0 | 1.12.2 oder neuer |
 | 23.6.0 | 1.12.3 oder neuer |
 
-VERTEX 0.1.0-alpha.3 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
+VERTEX 0.1.0-alpha.4 ist für Firmware bis 23.6.x gebaut und startet auf neueren Versionen nicht.
 
 ## 1. Karte vorbereiten
 
@@ -34,7 +34,7 @@ Die emuMMC ist eine Kopie der Konsole, samt Nintendo-Account. Atmosphère sperrt
 ## 2. VERTEX installieren
 
 1. Falls es auf der Karte schon den Ordner `/atmosphere/contents/0100000000001000` gibt (uLaunch oder ein Theme), kopiere ihn auf den Computer und verschiebe ihn danach von dort weg. Es kann nur ein HOME-Menü-Ersatz aktiv sein.
-2. Entpacke das Paket direkt auf die oberste Ebene der Karte. Es fügt `/vertex`, `/switch/VERTEX-Recovery.nro` und `/atmosphere/contents/0100000000001000/exefs.nsp` hinzu. hekate, Atmosphère und deine Spiele bleiben unverändert. **Am Mac:** Ordner zusammenführen, nicht ersetzen. Wenn der Finder fragt, ob `atmosphere` oder `switch` ersetzt werden soll, brich ab und kopiere nur die Unterordner.
+2. Entpacke das Paket direkt auf die oberste Ebene der Karte. Es fügt `/vertex`, `/lib/uamrt.dnro`, `/switch/VERTEX-Recovery.nro` und `/atmosphere/contents/0100000000001000/exefs.nsp` hinzu. hekate, Atmosphère und deine Spiele bleiben unverändert. **Am Mac:** Ordner zusammenführen, nicht ersetzen. Wenn der Finder fragt, ob `atmosphere` oder `switch` ersetzt werden soll, brich ab und kopiere nur die Unterordner.
 3. Starte den emuMMC-Eintrag. Nach dem Atmosphère-Logo erscheint die VERTEX-Startanimation.
 
 ## 3. VERTEX abschalten
@@ -54,12 +54,30 @@ Schwarzer Bildschirm oder Atmosphère-Fehler vor der Animation: Halte die Power-
 
 ## 4. VERTEX entfernen
 
-Entferne `/atmosphere/contents/0100000000001000/exefs.nsp` (und `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro` und `/vertex`. **In `/vertex` liegen deine ROMs und Emulator-Spielstände.** Sichere vorher `/vertex/games` und `/vertex/saves`. Hast du vorher einen anderen Ordner weggeschoben, lege ihn zurück.
+Entferne `/atmosphere/contents/0100000000001000/exefs.nsp` (und `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro`, `/lib/uamrt.dnro` und `/vertex`. **In `/vertex` liegen deine ROMs und Emulator-Spielstände.** Sichere vorher `/vertex/games` und `/vertex/saves`. Die eigenständigen Emulatoren speichern in `/switch/cemu`, `/switch/dekopon`, `/switch/nezumiiruka`, `/switch/yabasanshiro` und `/switch/yadokari`. Hast du vorher einen anderen Ordner weggeschoben, lege ihn zurück.
 
 ## 5. VERTEX aktualisieren
 
 Entpacke das neue Paket über das alte. Spiele, Spielstände und Einstellungen sind nicht im Paket und bleiben erhalten. VERTEX aktualisiert niemals Horizon OS, Atmosphère oder hekate.
 
-## 6. Problem melden
+## 6. BIOS-Dateien und Emulatoren
+
+VERTEX enthält keine BIOS-Dateien. Nimm Dateien von deinen eigenen Geräten und schicke sie wie ein Spiel über die VERTEX-Store-Seite. VERTEX legt sie an die richtige Stelle.
+
+| System | Datei | Nötig? |
+| --- | --- | --- |
+| PlayStation 2 | das BIOS deiner PS2, Dateiname egal (4 MB) | ja |
+| Saturn | `saturn_bios.bin`, `sega_101.bin` oder `mpr-17933.bin` | ja |
+| Neo Geo | `neogeo.zip` | ja |
+| Dreamcast | `dc_boot.bin`, `dc_flash.bin` | freiwillig |
+| PlayStation, Mega-CD, PC Engine CD, FDS | steht auf der Spielseite in VERTEX | teilweise |
+| Wii U | `/switch/cemu/keys.txt`, nur für verschlüsselte WUD/WUX-Abbilder | nicht für WUA und entpackte Spiele |
+
+- **N64, DS, PSP, Dreamcast, Arcade, Neo Geo, 3DS, GameCube, Wii, Wii U, PS2 und Saturn** brauchen mehr Arbeitsspeicher, als ein HOME-Menü-Programm bekommt. VERTEX startet sie deshalb im Prozess eines installierten Switch-Spiels oder einer eingelegten Spielkarte. Mindestens eins davon muss vorhanden sein. Das Spiel selbst, seine Spielstände und seine Mods werden nicht verändert.
+- Arcade- und Neo-Geo-Spiele müssen ZIP-Sets für ein aktuelles FinalBurn Neo sein und ihren originalen Dateinamen behalten.
+- 3DS-Spiele müssen entschlüsselte `.3ds`- oder `.cci`-Dateien sein. `.cia` wird abgelehnt.
+- 3DS, GameCube, Wii, Wii U, PS2 und Saturn laufen in eigenen Emulatoren. Deren Einstellungen und Spielstände liegen in `/switch/<Emulator>` und gelten für alle Profile.
+
+## 7. Problem melden
 
 Schicke den Ordner `/vertex/state` (Bildzeiten, Grund der letzten Abschaltung, Fehler), die Dateien `/vertex/system/*.log` und nach einem Atmosphère-Fehler die neueste Datei aus `/atmosphere/crash_reports` oder `/atmosphere/fatal_reports`. Die Berichte können Daten deiner Konsole enthalten, stelle sie also nicht öffentlich ins Netz.

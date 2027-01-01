@@ -10,7 +10,7 @@
 
 | Version | Platform | Base |
 | :-: | :-: | :-: |
-| 0.1.0-alpha.3 (pre-release) | Nintendo Switch V1, firmware up to 23.6.x | Horizon OS, Atmosphère 1.12.3, uLaunch |
+| 0.1.0-alpha.4 (pre-release) | Nintendo Switch V1, firmware up to 23.6.x | Horizon OS, Atmosphère 1.12.3, uLaunch |
 
 </div>
 
@@ -34,7 +34,7 @@ VERTEX replaces the HOME menu of a Nintendo Switch that runs Atmosphère. Instal
 - Unpatched Nintendo Switch V1 with hekate
 - An Atmosphère version that matches the firmware (table below)
 - An SD card with about 30 GB free for the emuMMC
-- `VERTEX-0.1.0-alpha.3.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.3-update.zip` is only for a card that already has alpha.2.
+- `VERTEX-0.1.0-alpha.4.zip` from the [release page](https://github.com/DMC-Systems/VERTEX/releases). `VERTEX-0.1.0-alpha.4-update.zip` is only for a card that already has alpha.3.
 
 ### Which Atmosphère?
 
@@ -47,7 +47,7 @@ A yellow screen right after launching usually means that Atmosphère is older th
 | 23.5.0 | 1.12.2 or newer |
 | 23.6.0 | 1.12.3 or newer |
 
-VERTEX 0.1.0-alpha.3 is built for firmware up to 23.6.x and stops on anything newer.
+VERTEX 0.1.0-alpha.4 is built for firmware up to 23.6.x and stops on anything newer.
 
 ### 1. Prepare the card
 
@@ -68,7 +68,7 @@ The emuMMC is a copy of the console, including the Nintendo account. Atmosphère
 ### 2. Install VERTEX
 
 1. If `/atmosphere/contents/0100000000001000` already exists on the card (uLaunch or a theme), copy that folder to the computer and then move it out of the way. Only one HOME menu replacement can be active.
-2. Unzip the package onto the root of the card. It adds `/vertex`, `/switch/VERTEX-Recovery.nro` and `/atmosphere/contents/0100000000001000/exefs.nsp`. hekate, Atmosphère and your games stay unchanged.
+2. Unzip the package onto the root of the card. It adds `/vertex`, `/lib/uamrt.dnro`, `/switch/VERTEX-Recovery.nro` and `/atmosphere/contents/0100000000001000/exefs.nsp`. hekate, Atmosphère and your games stay unchanged.
 3. Start the emuMMC entry. The VERTEX boot animation appears after the Atmosphère logo.
 
 ### 3. Switch VERTEX off
@@ -88,13 +88,31 @@ A black screen or an Atmosphère error before the animation: hold the power butt
 
 ### 4. Remove VERTEX
 
-Remove `/atmosphere/contents/0100000000001000/exefs.nsp` (and `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro` and `/vertex`. **`/vertex` contains your ROMs and emulator saves**; copy `/vertex/games` and `/vertex/saves` first. Put a previous HOME menu folder back if you moved one away.
+Remove `/atmosphere/contents/0100000000001000/exefs.nsp` (and `exefs.nsp.vertex-off`), `/switch/VERTEX-Recovery.nro`, `/lib/uamrt.dnro` and `/vertex`. **`/vertex` contains your ROMs and emulator saves**; copy `/vertex/games` and `/vertex/saves` first. Put a previous HOME menu folder back if you moved one away.
 
 ### 5. Update VERTEX
 
 Unzip the new package over the old one. Games, saves and settings are not part of the package and stay. VERTEX never updates Horizon OS, Atmosphère or hekate.
 
-### 6. Report a problem
+### 6. BIOS files and emulators
+
+VERTEX contains no BIOS files. Use files from your own devices and send them through the VERTEX Store page like a game; VERTEX puts them in the right place.
+
+| System | File | Needed? |
+| --- | --- | --- |
+| PlayStation 2 | the BIOS of your PS2, any file name (4 MB) | yes |
+| Saturn | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin` | yes |
+| Neo Geo | `neogeo.zip` | yes |
+| Dreamcast | `dc_boot.bin`, `dc_flash.bin` | optional |
+| PlayStation, Mega-CD, PC Engine CD, FDS | see the game page in VERTEX | partly |
+| Wii U | `/switch/cemu/keys.txt`, only for encrypted WUD/WUX images | no for WUA and unpacked games |
+
+- **N64, DS, PSP, Dreamcast, arcade, Neo Geo, 3DS, GameCube, Wii, Wii U, PS2 and Saturn** need more memory than a HOME menu applet may use. VERTEX therefore starts them in the process of an installed Switch game or an inserted game card. At least one is required. The game itself, its saves and its mods are not changed.
+- Arcade and Neo Geo games must be ZIP sets for a current FinalBurn Neo, with their original file name.
+- 3DS games must be decrypted `.3ds` or `.cci` files; `.cia` files are refused.
+- 3DS, GameCube, Wii, Wii U, PS2 and Saturn run in emulators of their own. Their settings and saves are in `/switch/<emulator>` and are shared by all profiles.
+
+### 7. Report a problem
 
 Send `/vertex/state` (frame times, last fallback reason, shell errors), `/vertex/system/*.log` and, after an Atmosphère error, the newest file from `/atmosphere/crash_reports` or `/atmosphere/fatal_reports`. Error reports can contain the console's serial-related data, so do not post them publicly.
 
@@ -105,6 +123,8 @@ Send `/vertex/state` (frame times, last fallback reason, shell errors), `/vertex
 | Yellow screen right after launching | Atmosphère is older than the firmware. Install a matching version, see the table above. |
 | Original HOME menu appears | VERTEX switched itself off. The reason is in `/vertex/state/last_fallback.txt`; enable it again with VERTEX Recovery. |
 | Switch games are missing | Games on the internal storage are hidden. Turn on *Settings > Games & emulators > Show games on the internal storage*. |
+| "Needs an installed game" when starting an emulator | Install at least one Switch game in the emuMMC or insert a game card. |
+| An emulated game is too slow | 3DS, GameCube, Wii, Wii U, PS2 and Saturn are at the limit of a Switch V1. VERTEX does not overclock the console. |
 | The installer address does not open | Console and computer must be in the same network, and flight mode must be off. |
 | eShop or online play does not work | Expected when the server block for the emuMMC is installed. |
 
@@ -124,6 +144,12 @@ Send `/vertex/state` (frame times, last fallback reason, shell errors), `/vertex
 
 - Pictures and videos captured in Switch games, and screenshots of VERTEX and the emulators
 - Full-screen view, filter and delete; videos open in the console's own album
+
+### Emulation
+
+- Cores for NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, Master System, Game Gear, Mega Drive, Mega-CD, 32X, PlayStation, PC Engine and Atari 2600
+- New: Nintendo 64, Nintendo DS, PSP, Dreamcast, arcade and Neo Geo
+- Experimental: Nintendo 3DS, GameCube, Wii, Wii U, PlayStation 2 and Saturn
 
 ### VERTEX Store
 
@@ -152,8 +178,8 @@ Send `/vertex/state` (frame times, last fallback reason, shell errors), `/vertex
 | --- | --- |
 | Tested on a console | alpha.2 starts into VERTEX and shows its menus (Switch V1, firmware 23.6.0, emuMMC) |
 | Tested on a PC | Interface, library, game import, web store, launch configuration |
-| Compiled only | alpha.3 on the console, album access, hiding of internal games, all emulators, suspend and resume |
-| Not included | NSP/XCI installation, file manager, N64, PSP, DS and arcade emulation, video playback inside VERTEX |
+| Compiled only | album access, hiding of internal games, all emulators, starting emulators in the process of a game, sound, suspend and resume |
+| Not included | NSP/XCI installation, file manager, overclocking, video playback inside VERTEX |
 
 The [compatibility matrix](docs/COMPATIBILITY.md) lists every function.
 

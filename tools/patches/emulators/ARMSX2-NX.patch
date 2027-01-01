@@ -1,0 +1,69 @@
+diff --git a/pcsx2/arm64/vuaot/VuAotDecode.cpp b/pcsx2/arm64/vuaot/VuAotDecode.cpp
+index c30182a..1d96b76 100644
+--- a/pcsx2/arm64/vuaot/VuAotDecode.cpp
++++ b/pcsx2/arm64/vuaot/VuAotDecode.cpp
+@@ -1,3 +1,4 @@
++#include <memory>
+ // SPDX-FileCopyrightText: 2026 ARMSX2 Dev Team
+ // SPDX-License-Identifier: GPL-3.0+
+ 
+@@ -277,17 +278,11 @@ namespace vuaot
+ 			Entry* table = t_table;
+ 			if (table == nullptr) [[unlikely]]
+ 			{
+-				struct Owner
+-				{
+-					Entry* table = new Entry[4096](); // (value-initialised: every key 0)
+-					~Owner()
+-					{
+-						t_table = nullptr;
+-						delete[] table;
+-					}
+-				};
+-				static thread_local Owner owner;
+-				table = t_table = owner.table;
++				// Plain holder outside the template: GCC 15 (devkitA64) crashes on a local
++				// class with a default member initialiser in a template here.
++				static thread_local std::unique_ptr<Entry[]> owner;
++				owner.reset(new Entry[4096]());
++				table = t_table = owner.get();
+ 			}
+ 			Entry& e = table[(code ^ (code >> 12) ^ (code >> 24)) & 4095];
+ 			T* v = reinterpret_cast<T*>(e.value);
+diff --git a/switch/app/CMakeLists.txt b/switch/app/CMakeLists.txt
+index f0d6d8d..148bbda 100644
+--- a/switch/app/CMakeLists.txt
++++ b/switch/app/CMakeLists.txt
+@@ -8,6 +8,7 @@ add_executable(yadokari
+ 	main.cpp
+ 	HorizonHost.cpp
+ 	HorizonUsbStorage.cpp
++	$<$<NOT:$<BOOL:${USE_VULKAN}>>:posix_compat.cpp>
+ 	HorizonException.cpp
+ 	HorizonExceptionEntry.S
+ 	HorizonThreadWrap.cpp
+diff --git a/switch/app/posix_compat.cpp b/switch/app/posix_compat.cpp
+new file mode 100644
+index 0000000..69c102b
+--- /dev/null
++++ b/switch/app/posix_compat.cpp
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: GPL-3.0+
++// newlib shims for builds without NVK (see nvk_compat.cpp).
++#include <errno.h>
++#include <signal.h>
++#include <cstring>
++
++extern "C" {
++int pthread_sigmask(int, const sigset_t*, sigset_t* oldset)
++{
++	if (oldset)
++		std::memset(oldset, 0, sizeof(*oldset));
++	return 0;
++}
++int flock(int, int)
++{
++	errno = ENOSYS;
++	return -1;
++}
++}

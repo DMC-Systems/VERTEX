@@ -7,3 +7,9 @@ picodrive picodrive/picodrive_libretro_libnx.a
 pcsx_rearmed pcsx_rearmed/pcsx_rearmed_libretro_libnx.a
 mednafen_pce_fast beetle-pce-fast-libretro/mednafen_pce_fast_libretro_libnx.a
 stella2014 stella2014-libretro/stella2014_libretro_libnx.a
+mupen64plus_next mupen64plus-libretro-nx/mupen64plus_next_libretro_libnx.a
+fbneo FBNeo/src/burner/libretro/fbneo_libretro_libnx.a
+melonds melonDS/melonds_libretro_libnx.a
+melonds_jit melonDS-jit/melonds_libretro_libnx.a
+flycast flycast/flycast_full.a
+ppsspp ppsspp/libretro/ppsspp_libretro_libnx.a

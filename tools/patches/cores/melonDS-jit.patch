@@ -1,0 +1,53 @@
+diff --git a/Makefile b/Makefile
+index 6d79be7..4285686 100644
+--- a/Makefile
++++ b/Makefile
+@@ -232,7 +232,7 @@ else ifeq ($(platform), libnx)
+    HAVE_OPENGL = 1
+    HAVE_THREADS = 1
+    HAVE_NEON = 1
+-   #JIT_ARCH = aarch64 # TODO: Re-add when armjit memory problems are fixed upstream
++   JIT_ARCH = aarch64
+ #######################################
+ 
+ # RPi4
+diff --git a/src/ARMJIT_Memory.cpp b/src/ARMJIT_Memory.cpp
+index 6d2e50a..ff8d767 100644
+--- a/src/ARMJIT_Memory.cpp
++++ b/src/ARMJIT_Memory.cpp
+@@ -117,7 +117,8 @@ bool FaultHandler(FaultDescription& faultDesc);
+ // with LTO the symbols seem to be not properly overriden
+ // if they're somewhere else
+ 
+-void HandleFault(u64 pc, u64 lr, u64 fp, u64 faultAddr, u32 desc);
++// Provided by the standalone Switch frontend; inside RetroArch its own crash handler reports the fault.
++static void HandleFault(u64, u64, u64, u64, u32) { svcBreak(BreakReason_Panic, 0, 0); }
+ 
+ extern "C"
+ {
+diff --git a/src/dolphin/CommonFuncs.cpp b/src/dolphin/CommonFuncs.cpp
+index f85051d..307b773 100644
+--- a/src/dolphin/CommonFuncs.cpp
++++ b/src/dolphin/CommonFuncs.cpp
+@@ -33,7 +33,7 @@ std::string LastStrerrorString()
+   const char* str = strerror_r(errno, error_message, BUFFER_SIZE);
+   return std::string(str);
+ #else
+-  int error_code = strerror_r(errno, error_message, BUFFER_SIZE);
++  int error_code = snprintf(error_message, BUFFER_SIZE, "%s", strerror(errno)) < 0;
+   return error_code == 0 ? std::string(error_message) : "";
+ #endif
+ }
+diff --git a/src/libretro/libretro_core_options.h b/src/libretro/libretro_core_options.h
+index e50715c..57e7e21 100644
+--- a/src/libretro/libretro_core_options.h
++++ b/src/libretro/libretro_core_options.h
+@@ -613,7 +613,7 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+          { "enabled",  NULL },
+          { NULL, NULL },
+       },
+-      "enabled"
++      "disabled"
+    },
+ #endif
+    { NULL, NULL, NULL, NULL, NULL, NULL, {{0}}, NULL },

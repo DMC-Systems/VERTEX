@@ -1,0 +1,26 @@
+diff --git a/cross/rust/build-std-sysroot.sh b/cross/rust/build-std-sysroot.sh
+index a98dec3..c4fab95 100755
+--- a/cross/rust/build-std-sysroot.sh
++++ b/cross/rust/build-std-sysroot.sh
+@@ -35,8 +35,8 @@ TOML
+ rust_sysroot="$(rustc --print sysroot)"
+ rm -rf "$sysroot"
+ mkdir -p "$sysroot/lib/rustlib/$tgt/lib"
+-cp "$work/target/$tgt/release/deps/"*.rlib "$work/target/$tgt/release/deps/"*.rmeta \
+-	"$sysroot/lib/rustlib/$tgt/lib/"
++find "$work/target/$tgt/release" \( -name '*.rlib' -o -name '*.rmeta' \) \( -path '*/out/*' -o -path '*/deps/*' \) \
++	-exec cp {} "$sysroot/lib/rustlib/$tgt/lib/" \;
+ for d in "$rust_sysroot/lib/rustlib/"*/; do
+ 	b="$(basename "$d")"
+ 	[ "$b" = "$tgt" ] || [ -e "$sysroot/lib/rustlib/$b" ] || ln -s "$d" "$sysroot/lib/rustlib/$b"
+diff --git a/subprojects/mesa.wrap b/subprojects/mesa.wrap
+index 268a16a..a5bc1bd 100644
+--- a/subprojects/mesa.wrap
++++ b/subprojects/mesa.wrap
+@@ -1,5 +1,5 @@
+ [wrap-git]
+-url = https://gitlab.freedesktop.org/mesa/mesa.git
++url = file:///home/user/ports/mesa
+ revision = mesa-26.3.0
+ depth = 1
+ diff_files = mesa/0001-Add-nak-standalone-option.patch, mesa/0003-Build-for-Horizon.patch, mesa/0004-nir-algebraic-Share-identical-transition-table-rows.patch, mesa/0005-nir-algebraic-Store-filter-tables-sparsely.patch, mesa/0006-nak-Use-bound-textures-before-Volta.patch, mesa/0007-nak-Raise-the-loop-unroll-limit.patch, mesa/0008-nak-Schedule-the-prepass-by-depth-from-the-block-top.patch, mesa/0009-nak-Add-SM50-sparse-residency-LOD-clamp-and-interlock.patch, mesa/0010-vtn-Add-NV-passthrough-bindless-and-viewport-relative.patch, mesa/0011-nak-Multiply-with-XMAD-on-Maxwell.patch, mesa/0012-nak-Use-plain-branches-for-uniform-control-flow-before-Volta.patch, mesa/0013-nak-Skip-redundant-NIR-optimization-passes.patch, mesa/0014-nak-Speculate-small-ifs-and-unroll-indexed-loops.patch

@@ -1,0 +1,19 @@
+diff --git a/switch/mman.h b/switch/mman.h
+index 6a5166e..1ec928a 100644
+--- a/switch/mman.h
++++ b/switch/mman.h
+@@ -29,8 +29,12 @@ static inline void *mmap(void *addr, size_t len, int prot, int flags, int fd, of
+     (void)offset;
+ 
+     size_t size = (len + 0xFFF) &~ 0xFFF;
+-	ptr_rw = virtmemReserve(size);
+-    if (R_SUCCEEDED(svcMapProcessMemory(ptr_rw, envGetOwnProcessHandle(), (u64)addr, size)))
++    /* libnx 4 replaced virtmemReserve() with virtmemFindAslr() under a lock. */
++    virtmemLock();
++    ptr_rw = virtmemFindAslr(size, 0x1000);
++    Result rc = ptr_rw ? svcMapProcessMemory(ptr_rw, envGetOwnProcessHandle(), (u64)addr, size) : -1;
++    virtmemUnlock();
++    if (R_SUCCEEDED(rc))
+     {
+         return ptr_rw;
+     }

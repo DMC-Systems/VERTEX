@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.4 (2027-01-01)
 
-Compiled and tested on a PC, not yet tested on a console.
+Compiled and tested on a PC, not yet tested on a console. No game has been started with the new emulators yet.
 
+- New systems as RetroArch cores: Nintendo 64, Nintendo DS, PSP, Dreamcast, arcade and Neo Geo
+- New systems as stand-alone emulators, marked experimental: Nintendo 3DS, GameCube, Wii, Wii U, PlayStation 2 and Sega Saturn
+- Large emulators start with the memory of a full application by borrowing the process of an installed Switch game; the game, its saves and its mods are not changed
+- HOME pauses such an emulator and the same game continues from the library
+- Arcade and Neo Geo sets are recognised by their file name and get their real title; PS2 BIOS files are recognised by content
+- Settings > Games & emulators: faster Nintendo DS emulation (experimental)
 - Boot sound in time with the boot animation, leading straight into the menu music
 - Menu music (2:47 minutes, endless) in all menus, silent in games and emulators
 - Settings > Audio: background music on/off, music volume, boot sound on/off

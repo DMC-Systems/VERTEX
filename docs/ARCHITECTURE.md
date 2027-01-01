@@ -30,10 +30,16 @@ hekate -> Atmosphère -> Horizon OS (emuMMC)
 | --- | --- |
 | `/atmosphere/contents/0100000000001000/exefs.nsp` | the only file outside `/vertex` and `/switch` |
 | `/vertex/bin` | shell and loader |
-| `/vertex/cores` | emulator cores |
+| `/vertex/cores`, `/vertex/emulators` | RetroArch cores and stand-alone emulators |
 | `/vertex/games`, `/vertex/bios`, `/vertex/saves/<profile>/<system>` | user data |
 | `/vertex/state` | failed start counter, last fallback reason, frame times, shell errors |
 | `/vertex/system` | logs and cache of the system service |
+
+## Starting emulators
+
+Small cores run as a library applet with about 440 MB of memory. Larger emulators need an application. Horizon only starts applications for installed titles, so the system service overrides the code of one installed title (or game card) for a single start with the VERTEX loader and then loads the emulator into that process. The title's files, saves and mods are not touched, and the override ends with the process. Mario Kart 8 Deluxe is only used if nothing else is installed. Cemu needs a 39-bit address space and has a loader of its own (`/vertex/bin/loader/application39`).
+
+The shell recognises a paused emulator by the ROM path in its arguments and continues it. RetroArch cores use the profile's folders in `/vertex/saves`; stand-alone emulators use `/switch/<name>`.
 
 ## Boot guard
 
